@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+build/
+dist/
+# Model weights must never be committed (open decision 8 gates their use).
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+weights/

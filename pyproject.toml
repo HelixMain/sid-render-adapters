@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sid-render-adapters"
+version = "0.1.0a1"
+description = "Renderer translation layers for SID characters: canonical genome in, model input out, plus the cross-model consistency benchmark."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+# Deliberately empty: the skeleton runs offline with no third-party code.
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["sid_render_adapters*"]
