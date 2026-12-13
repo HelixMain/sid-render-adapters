@@ -24,9 +24,11 @@ approves a push; no repository exists under `cryptonomicsed-byte` yet.
   - **Tier B** — character-specific LoRA, versioned and hash-bound to the
     character manifest (`manifest_hash` checked against the genome).
 
-The interface contract is defined against handoff §13 because
-`sid-character-engine`'s genome schema has not landed yet; see
-[docs/genome-contract.md](docs/genome-contract.md).
+The genome consumption contract is **settled as v1**:
+`manifest_hash` is the field name, computed as SHA-256 over the canonical
+genome manifest (canonical JSON, `manifest_hash` itself excluded) — see
+[docs/genome-contract.md](docs/genome-contract.md), which
+`sid-character-engine` codes against when it lands.
 
 ## Benchmark (§14)
 

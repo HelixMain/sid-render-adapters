@@ -12,12 +12,20 @@ from .contract import (
     RenderRequest,
     Tier,
 )
-from .genome import AGE_FLOOR, CanonicalGenome, GenomeError, load_genome
+from .genome import (
+    AGE_FLOOR,
+    CONTRACT_VERSION,
+    CanonicalGenome,
+    GenomeError,
+    compute_manifest_hash,
+    load_genome,
+)
 
 __version__ = "0.1.0a1"
 
 __all__ = [
     "AGE_FLOOR",
+    "CONTRACT_VERSION",
     "AdapterError",
     "CanonicalGenome",
     "GenomeError",
@@ -26,5 +34,6 @@ __all__ = [
     "RenderAdapter",
     "RenderRequest",
     "Tier",
+    "compute_manifest_hash",
     "load_genome",
 ]

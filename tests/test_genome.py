@@ -3,7 +3,13 @@
 import copy
 import unittest
 
-from sid_render_adapters import AGE_FLOOR, GenomeError, load_genome
+from sid_render_adapters import (
+    AGE_FLOOR,
+    CONTRACT_VERSION,
+    GenomeError,
+    compute_manifest_hash,
+    load_genome,
+)
 
 GENOME = {
     "schema_version": "sid-character-genome/0.1-draft",
@@ -35,6 +41,22 @@ class GenomeContractTests(unittest.TestCase):
         reordered = dict(reversed(list(GENOME.items())))
         self.assertEqual(load_genome(GENOME).genome_hash,
                          load_genome(reordered).genome_hash)
+
+    def test_contract_is_settled_v1(self):
+        self.assertEqual(CONTRACT_VERSION, "sid-render-adapters/genome-contract/1.0")
+
+    def test_compute_manifest_hash_excludes_itself_and_is_order_independent(self):
+        body = {k: v for k, v in GENOME.items() if k != "manifest_hash"}
+        expected = compute_manifest_hash(body)
+        # self-exclusion: hashing a document that already carries a
+        # manifest_hash yields the same value
+        self.assertEqual(compute_manifest_hash(GENOME), expected)
+        reordered = dict(reversed(list(body.items())))
+        self.assertEqual(compute_manifest_hash(reordered), expected)
+        self.assertEqual(len(expected), 64)
+        # and a genome carrying the computed hash loads with it intact
+        stamped = dict(body, manifest_hash=expected)
+        self.assertEqual(load_genome(stamped).manifest_hash, expected)
 
     def test_missing_schema_version_rejected(self):
         bad = copy.deepcopy(GENOME)

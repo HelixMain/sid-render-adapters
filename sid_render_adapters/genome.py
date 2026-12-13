@@ -16,8 +16,11 @@ Design rules:
 - The genome hash is a SHA-256 over canonical JSON (sorted keys); it is
   what adapters bind to (§13: identity does not belong to any renderer).
 
-This contract is provisional until sid-character-engine publishes its
-schema; see ``docs/genome-contract.md`` for the reconciliation notes.
+Settled as v1 (Bino decision): ``manifest_hash`` is the field name, and
+hashes are SHA-256 over canonical JSON (sorted keys, compact separators,
+``ensure_ascii=False``, UTF-8) as implemented below. sid-character-engine
+codes against this contract when it lands; see
+``docs/genome-contract.md``.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-CONTRACT_VERSION = "sid-render-adapters/genome-contract/0.1"
+CONTRACT_VERSION = "sid-render-adapters/genome-contract/1.0"
 AGE_FLOOR = 20
 
 # The minimal consumption subset an adapter may rely on. Everything else
@@ -45,6 +48,26 @@ SECTIONS_11 = (
     "rendering_adapters",
     "verification_thresholds",
 )
+
+
+def canonical_json_bytes(document: Mapping[str, Any]) -> bytes:
+    """The v1 canonical form: sorted keys, compact separators, raw UTF-8."""
+    return json.dumps(
+        document, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+
+
+def compute_manifest_hash(document: Mapping[str, Any]) -> str:
+    """The v1 ``manifest_hash``: SHA-256 over the canonical genome manifest.
+
+    The manifest document is hashed with the ``manifest_hash`` field itself
+    excluded (a hash cannot contain itself); every other field is hashed
+    exactly as in :func:`canonical_json_bytes`. Producers
+    (sid-character-engine) set ``manifest_hash`` to this value; adapters
+    only compare it (Tier B LoRA binding), they do not recompute it.
+    """
+    body = {k: v for k, v in document.items() if k != "manifest_hash"}
+    return hashlib.sha256(canonical_json_bytes(body)).hexdigest()
 
 
 class GenomeError(ValueError):
@@ -73,11 +96,9 @@ class CanonicalGenome:
 
     @property
     def genome_hash(self) -> str:
-        """SHA-256 of the canonical JSON form (key-order independent)."""
-        canonical = json.dumps(
-            self.raw, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-        )
-        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        """SHA-256 of the canonical JSON form of the full genome document
+        (key-order independent), including ``manifest_hash`` when present."""
+        return hashlib.sha256(canonical_json_bytes(self.raw)).hexdigest()
 
     def section(self, name: str, default: Any = None) -> Any:
         """Read a §11 or genome section; absent sections return ``default``."""
