@@ -12,5 +12,10 @@ requires-python = ">=3.11"
 # Deliberately empty: the skeleton runs offline with no third-party code.
 dependencies = []
 
+[project.optional-dependencies]
+# Only AvatarFrameSource.next_frame needs numpy; the suite skips that one test
+# without it, which is what the test's own message already promised.
+video = ["numpy"]
+
 [tool.setuptools.packages.find]
 include = ["sid_render_adapters*"]

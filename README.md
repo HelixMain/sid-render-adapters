@@ -105,7 +105,7 @@ tests and is never benchmark evidence.
 python3 -m unittest discover -s tests -v
 ```
 
-Standard library only — no third-party dependencies, no network access.
+Standard library only for the core — no third-party dependencies, no network access. The one numpy consumer (`AvatarFrameSource.next_frame`) is opt-in via the `[video]` extra (`pip install '.[video]'`); without it that single test skips by name.
 
 ## Boundaries
 
