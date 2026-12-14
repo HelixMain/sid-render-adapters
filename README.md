@@ -24,6 +24,16 @@ approves a push; no repository exists under `cryptonomicsed-byte` yet.
   - **Tier B** — character-specific LoRA, versioned and hash-bound to the
     character manifest (`manifest_hash` checked against the genome).
 
+## Video delivery to Agent-Voice
+
+`sid_render_adapters.delivery` serves a rendered clip on loopback under a
+per-clip, short-lived bearer token and hands it over as a frame source with the
+exact `next_frame(width, height, pts, fps)` method Agent-Voice's avatar track
+calls. Frames are raw RGB24; the same clip is also stored as MP4/H.264 and
+content-addressed. Auth, lifetime, failure codes and the zero-diff integration
+(`AGENT_VOICE_AVATAR_SOURCE="sid_render_adapters.delivery:source_from_env"`) are
+in [docs/video-delivery.md](docs/video-delivery.md).
+
 ## Provider independence and unsupported traits
 
 - `sid_render_adapters.identity_store.IdentityStore` — the one canonical
