@@ -1,0 +1,13 @@
+{
+  "schema": "sid-render/provider-registry/1",
+  "company": "acme",
+  "project": "launch",
+  "adapters": {
+    "flux": {"enabled": true, "credential_ref": "vault:acme/flux"},
+    "zimage": {"enabled": true}
+  },
+  "roles": {
+    "final": {"adapter": "flux", "required_traits": ["camera_angles"]},
+    "draft": {"adapter": "zimage"}
+  }
+}

@@ -12,7 +12,13 @@ Fields are dotted paths into :class:`~sid_render_adapters.contract.ModelInput`:
 - ``prompt.register``     — formality, as attire and bearing wording;
 - ``prompt.demeanour``    — temperament, as an expression direction. Mapped
   here for a future lane that renders expressions; today's still-image lanes
-  refuse it, because they refuse the expression mapping as a whole.
+  refuse it, because they refuse the expression mapping as a whole;
+- ``prompt.posture``      — posture, as a still pose phrase (a frame can show a
+  stance, so still lanes honour this one);
+- ``conditioning.motion`` / ``conditioning.expressions`` /
+  ``conditioning.blink_rate`` — gait, gesture set, idle motion, expression
+  range and blink rate. No current adapter declares these fields: they need a
+  temporal (video) lane, so every image lane refuses them by name.
 
 The appearance parameters reach the prompt through the genome's own
 face/hair/skin/body blocks (``genome.describe``), so they need no phrase table
@@ -66,6 +72,18 @@ PERSONALITY_FIELDS: dict[str, str] = {
     "personality.formality": "prompt.register",
 }
 
+# Animation parameters and the model-input field each one needs. Only posture
+# is a still-image field today; the rest are temporal and stay unmapped until a
+# video lane declares them.
+MOTION_FIELDS: dict[str, str] = {
+    "animation.posture": "prompt.posture",
+    "animation.gait": "conditioning.motion",
+    "animation.gesture_set": "conditioning.motion",
+    "animation.idle_motion": "conditioning.motion",
+    "animation.expression_range": "conditioning.expressions",
+    "animation.blink_rate": "conditioning.blink_rate",
+}
+
 ENERGY_PHRASES: dict[str, str] = {
     "low": "calm, quiet presence",
     "medium": "relaxed, even presence",
@@ -91,10 +109,10 @@ DEFAULT_PARAMETER_REASONS: dict[str, str] = {
     "voice.pitch": "audio-only parameter: no pixel field in an image lane",
     "voice.rate": "audio-only parameter: no pixel field in an image lane",
     "voice.accent": "audio-only parameter: no pixel field in an image lane",
-    "animation.posture": "still-image lane: no posture channel",
-    "animation.gait": "still-image lane: no motion channel",
-    "animation.gesture_set": "still-image lane: no gesture channel",
-    "animation.idle_motion": "still-image lane: no idle-motion channel",
+    "animation.posture": "still-image lane has no posture field declared",
+    "animation.gait": "no current adapter has a gait channel: needs a temporal (video) lane",
+    "animation.gesture_set": "no current adapter has a gesture channel: a gesture set is a vocabulary over time",
+    "animation.idle_motion": "no current adapter has an idle-motion channel: needs a temporal (video) lane",
     "animation.expression_range": "expression range is a sequence; a still frame renders one expression",
     "animation.blink_rate": "blink rate is temporal; a still frame has no blink",
 }
@@ -117,6 +135,35 @@ def _tidy(value: Any) -> str:
     """One-line, bounded prompt fragment from a genome string."""
     text = " ".join(str(value).split())
     return text[:_MAX_FRAGMENT]
+
+
+def motion_fields(supported: Iterable[str]) -> dict[str, str]:
+    """The animation mappings one adapter declares support for."""
+    return {
+        parameter: field
+        for parameter, field in MOTION_FIELDS.items()
+        if parameter in set(supported)
+    }
+
+
+def motion_fragments(raw: Mapping[str, Any], supported: Iterable[str]) -> list[str]:
+    """Prompt fragments for the animation parameters this adapter maps.
+
+    Only posture is a still-image field: a frame can show a stance. Gait,
+    gestures, idle motion, expression range and blink rate need time, so they
+    are not folded into a still prompt even when the genome carries them. The
+    adapter's parameter report names each one as refused.
+    """
+    supported_set = set(supported)
+    if "animation.posture" not in supported_set:
+        return []
+    motion = raw.get("motion")
+    if not isinstance(motion, Mapping):
+        return []
+    posture = motion.get("posture")
+    if not isinstance(posture, str) or not posture.strip():
+        return []
+    return [f"{_tidy(posture)} posture"]
 
 
 def personality_fragments(

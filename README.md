@@ -29,11 +29,22 @@ approves a push; no repository exists under `cryptonomicsed-byte` yet.
 Every canonical parameter (28: appearance 14, personality 4, voice 4, animation 6)
 is either mapped to a model-input field or refused by name. The mappings live in
 `sid_render_adapters/mapping.py` (`prompt.presence` for energy, `prompt.register`
-for formality, `prompt.appearance`/`prompt.subject` for the genome's own blocks),
-so a test can render two genomes that differ in one parameter and assert the
-mapped field changed. `capabilities.parameter_line()` states every refusal by
+for formality, `prompt.posture` for posture, `prompt.appearance`/`prompt.subject`
+for the genome's own blocks), so a test can render two genomes that differ in one
+parameter and assert the mapped field changed. The five temporal animation
+parameters (gait, gesture set, idle motion, expression range, blink rate) need a
+video lane and are listed under `parameters.unsupported_by_all` in the matrix. `capabilities.parameter_line()` states every refusal by
 name with its reason; `docs/support-matrix.json` lists every unmapped parameter
 per adapter and is byte-checked against the code.
+
+## Provider selection
+
+`sid_render_adapters.providers` picks the adapter from a per-company/project
+registry document (`docs/provider-registry.example.json`) that is re-read at job
+time, so a provider swap is a config edit with no restart. The document holds
+credential **references** only, and dispatch refuses by name when the adapter is
+absent, disabled, or cannot honour a required or declared capability — it never
+falls back to another adapter. See [docs/provider-registry.md](docs/provider-registry.md).
 
 ## Video delivery to Agent-Voice
 

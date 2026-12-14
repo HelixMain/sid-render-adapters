@@ -19,7 +19,7 @@ from ..contract import (
     Tier,
 )
 from ..genome import CanonicalGenome
-from ..mapping import personality_fragments
+from ..mapping import motion_fragments, personality_fragments
 
 FLUX_ADAPTER_VERSION = "0.1.0a1"
 
@@ -47,6 +47,10 @@ SUPPORTED_TRAITS = frozenset(
         "hair",
         "skin",
         "body",
+        # The motion section is consumed at parameter level: posture is mapped
+        # to prompt.posture, while gait/gesture/idle/expression-range/blink are
+        # refused by name in the parameter report (see mapping.MOTION_FIELDS).
+        "motion",
         "seed",
         "reference_images",
         "camera_angles",
@@ -81,6 +85,10 @@ SUPPORTED_PARAMETERS = frozenset(
         # are refused by name, not dropped.
         "personality.energy",
         "personality.formality",
+        # Animation: a still frame can show a stance, so posture is mapped to
+        # prompt.posture. Gait, gestures, idle motion, expression range and
+        # blink rate need time and are refused by name.
+        "animation.posture",
     }
 )
 
@@ -99,7 +107,6 @@ UNSUPPORTED_REASONS = {
     "clothing": "image prompt lane has no wardrobe mapping yet",
     "accessories": "image prompt lane has no accessory mapping yet",
     "expressions": "single-frame image lane has no expression mapping",
-    "motion": "still-image renderer: no motion, gait or gesture channel",
     "voice": "still-image renderer: voice is bound elsewhere (voice DNA)",
     "geometry": "2D still-image lane does not consume 3D geometry",
     "textures": "2D still-image lane does not consume texture assets",
@@ -183,6 +190,7 @@ class FLUXAdapter(RenderAdapter):
 
         # Personality parameters this lane maps, from the explicit field table.
         parts.extend(personality_fragments(genome.raw, self.supported_parameters))
+        parts.extend(motion_fragments(genome.raw, self.supported_parameters))
 
         if request.camera_angles:
             parts.append(f"camera angle: {', '.join(request.camera_angles)}")

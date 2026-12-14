@@ -26,6 +26,7 @@ from typing import Any
 
 from .adapters import ADAPTERS
 from .contract import ModelInput, RenderAdapter
+from .mapping import DEFAULT_PARAMETER_REASONS
 from .parameters import (
     CANONICAL_PARAMETER_IDS,
     PARAMETER_GROUPS,
@@ -97,6 +98,28 @@ def adapter_support(adapter: RenderAdapter) -> dict[str, Any]:
     }
 
 
+def unsupported_by_all_adapters() -> list[dict[str, str]]:
+    """Canonical parameters no current adapter maps, named with a reason.
+
+    The matrix states these once, so a reader does not have to diff the rows to
+    learn that (for example) gait needs a video lane: nothing is dropped for
+    want of a renderer.
+    """
+    union: set[str] = set()
+    for adapter in ADAPTERS.values():
+        union |= set(getattr(adapter, "supported_parameters", frozenset()))
+    return [
+        {
+            "parameter": pid,
+            "reason": DEFAULT_PARAMETER_REASONS.get(
+                pid, "no adapter declares a field mapping for this parameter yet"
+            ),
+        }
+        for pid in CANONICAL_PARAMETER_IDS
+        if pid not in union
+    ]
+
+
 def support_matrix() -> dict[str, Any]:
     """The whole matrix: canonical trait set + one row per registered adapter."""
     return {
@@ -112,6 +135,9 @@ def support_matrix() -> dict[str, Any]:
                 group: list(parameters_in_group(group)) for group in PARAMETER_GROUPS
             },
             "support": support_numbers(ADAPTERS),
+            # Parameters no adapter maps at all, so the matrix says out loud
+            # what the platform cannot render yet.
+            "unsupported_by_all": unsupported_by_all_adapters(),
         },
         "adapters": [adapter_support(adapter) for _, adapter in sorted(ADAPTERS.items())],
     }

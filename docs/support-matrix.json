@@ -5,7 +5,9 @@
       "adapter_version": "0.1.0a1",
       "parameters": {
         "groups": {
-          "animation": [],
+          "animation": [
+            "animation.posture"
+          ],
           "appearance": [
             "appearance.age",
             "appearance.build",
@@ -26,7 +28,7 @@
           ],
           "voice": []
         },
-        "supported": 14,
+        "supported": 15,
         "total": 28,
         "unsupported": [
           {
@@ -62,20 +64,16 @@
             "reason": "audio-only parameter: no pixel field in an image lane"
           },
           {
-            "parameter": "animation.posture",
-            "reason": "still-image lane: no posture channel"
-          },
-          {
             "parameter": "animation.gait",
-            "reason": "still-image lane: no motion channel"
+            "reason": "no current adapter has a gait channel: needs a temporal (video) lane"
           },
           {
             "parameter": "animation.gesture_set",
-            "reason": "still-image lane: no gesture channel"
+            "reason": "no current adapter has a gesture channel: a gesture set is a vocabulary over time"
           },
           {
             "parameter": "animation.idle_motion",
-            "reason": "still-image lane: no idle-motion channel"
+            "reason": "no current adapter has an idle-motion channel: needs a temporal (video) lane"
           },
           {
             "parameter": "animation.expression_range",
@@ -94,6 +92,7 @@
         "hair",
         "skin",
         "body",
+        "motion",
         "seed",
         "reference_images",
         "camera_angles",
@@ -102,7 +101,7 @@
         "lora",
         "num_frames"
       ],
-      "supported_count": 13,
+      "supported_count": 14,
       "tiers": [
         "A",
         "B"
@@ -119,10 +118,6 @@
         {
           "reason": "single-frame image lane has no expression mapping",
           "trait": "expressions"
-        },
-        {
-          "reason": "still-image renderer: no motion, gait or gesture channel",
-          "trait": "motion"
         },
         {
           "reason": "still-image renderer: voice is bound elsewhere (voice DNA)",
@@ -151,7 +146,9 @@
       "adapter_version": "0.1.0a1",
       "parameters": {
         "groups": {
-          "animation": [],
+          "animation": [
+            "animation.posture"
+          ],
           "appearance": [
             "appearance.age",
             "appearance.build",
@@ -171,7 +168,7 @@
           ],
           "voice": []
         },
-        "supported": 13,
+        "supported": 14,
         "total": 28,
         "unsupported": [
           {
@@ -211,20 +208,16 @@
             "reason": "audio-only parameter: no pixel field in an image lane"
           },
           {
-            "parameter": "animation.posture",
-            "reason": "still-image lane: no posture channel"
-          },
-          {
             "parameter": "animation.gait",
-            "reason": "still-image lane: no motion channel"
+            "reason": "no current adapter has a gait channel: needs a temporal (video) lane"
           },
           {
             "parameter": "animation.gesture_set",
-            "reason": "still-image lane: no gesture channel"
+            "reason": "no current adapter has a gesture channel: a gesture set is a vocabulary over time"
           },
           {
             "parameter": "animation.idle_motion",
-            "reason": "still-image lane: no idle-motion channel"
+            "reason": "no current adapter has an idle-motion channel: needs a temporal (video) lane"
           },
           {
             "parameter": "animation.expression_range",
@@ -243,10 +236,11 @@
         "hair",
         "skin",
         "body",
+        "motion",
         "seed",
         "num_frames"
       ],
-      "supported_count": 8,
+      "supported_count": 9,
       "tiers": [
         "A"
       ],
@@ -262,10 +256,6 @@
         {
           "reason": "draft lane renders a neutral expression only",
           "trait": "expressions"
-        },
-        {
-          "reason": "still-image draft: no motion, gait or gesture channel",
-          "trait": "motion"
         },
         {
           "reason": "still-image draft: voice is bound elsewhere (voice DNA)",
@@ -436,7 +426,7 @@
       "flux": {
         "groups": {
           "animation": {
-            "supported": 0,
+            "supported": 1,
             "total": 6
           },
           "appearance": {
@@ -452,13 +442,13 @@
             "total": 4
           }
         },
-        "supported": 14,
+        "supported": 15,
         "total": 28
       },
       "zimage": {
         "groups": {
           "animation": {
-            "supported": 0,
+            "supported": 1,
             "total": 6
           },
           "appearance": {
@@ -474,10 +464,64 @@
             "total": 4
           }
         },
-        "supported": 13,
+        "supported": 14,
         "total": 28
       }
-    }
+    },
+    "unsupported_by_all": [
+      {
+        "parameter": "appearance.clothing",
+        "reason": "prompt lane has no wardrobe mapping yet"
+      },
+      {
+        "parameter": "appearance.accessories",
+        "reason": "prompt lane has no accessory mapping yet"
+      },
+      {
+        "parameter": "personality.temperament",
+        "reason": "demeanour is an expression direction: still-image lanes refuse the expression mapping"
+      },
+      {
+        "parameter": "personality.humour",
+        "reason": "a still frame carries no behaviour over time: humour has no visual field"
+      },
+      {
+        "parameter": "voice.profile_ref",
+        "reason": "audio DNA reference: bound as a voice binding, never rendered as pixels"
+      },
+      {
+        "parameter": "voice.pitch",
+        "reason": "audio-only parameter: no pixel field in an image lane"
+      },
+      {
+        "parameter": "voice.rate",
+        "reason": "audio-only parameter: no pixel field in an image lane"
+      },
+      {
+        "parameter": "voice.accent",
+        "reason": "audio-only parameter: no pixel field in an image lane"
+      },
+      {
+        "parameter": "animation.gait",
+        "reason": "no current adapter has a gait channel: needs a temporal (video) lane"
+      },
+      {
+        "parameter": "animation.gesture_set",
+        "reason": "no current adapter has a gesture channel: a gesture set is a vocabulary over time"
+      },
+      {
+        "parameter": "animation.idle_motion",
+        "reason": "no current adapter has an idle-motion channel: needs a temporal (video) lane"
+      },
+      {
+        "parameter": "animation.expression_range",
+        "reason": "expression range is a sequence; a still frame renders one expression"
+      },
+      {
+        "parameter": "animation.blink_rate",
+        "reason": "blink rate is temporal; a still frame has no blink"
+      }
+    ]
   },
   "schema": "sid-render-adapters/support-matrix/1"
 }

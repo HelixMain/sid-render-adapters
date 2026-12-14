@@ -78,9 +78,9 @@ class RegistryTests(unittest.TestCase):
         supported = ADAPTERS["flux"].supported_parameters
         report = parameter_coverage(set(supported), FULL_GENOME)
         self.assertEqual(report["present"], 28)
-        self.assertEqual(report["honoured"], 14)
-        self.assertEqual(report["refused"], 14)
-        self.assertAlmostEqual(report["coverage"], 14 / 28)
+        self.assertEqual(report["honoured"], 15)
+        self.assertEqual(report["refused"], 13)
+        self.assertAlmostEqual(report["coverage"], 15 / 28)
         self.assertEqual(
             sorted(report["honoured_ids"] + report["refused_ids"]),
             sorted(CANONICAL_PARAMETER_IDS),
@@ -89,6 +89,7 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(report["groups"]["personality"]["coverage"], 2 / 4)
         self.assertEqual(report["groups"]["voice"]["present"], 4)
         self.assertEqual(report["groups"]["animation"]["present"], 6)
+        self.assertEqual(report["groups"]["animation"]["coverage"], 1 / 6)
 
     def test_coverage_is_none_when_nothing_is_present(self):
         report = parameter_coverage(set(ADAPTERS["flux"].supported_parameters), {})
@@ -125,8 +126,8 @@ class RegistryTests(unittest.TestCase):
         line = coverage_line("flux", ADAPTERS["flux"].supported_parameters, FULL_GENOME)
         self.assertEqual(
             line,
-            "flux: parameters 14/28 present honoured (declared 14/28 canonical; "
-            "appearance 12/14, personality 2/4, voice 0/4, animation 0/6)",
+            "flux: parameters 15/28 present honoured (declared 15/28 canonical; "
+            "appearance 12/14, personality 2/4, voice 0/4, animation 1/6)",
         )
 
     def test_support_numbers_are_per_adapter_and_group(self):
@@ -158,7 +159,7 @@ class MatrixCarriesParameterCoverageTests(unittest.TestCase):
         for row in matrix["adapters"]:
             with self.subTest(adapter=row["adapter"]):
                 self.assertEqual(row["parameters"]["total"], 28)
-                expected = 14 if row["adapter"] == "flux" else 13
+                expected = 15 if row["adapter"] == "flux" else 14
                 self.assertEqual(row["parameters"]["supported"], expected)
                 self.assertEqual(len(row["parameters"]["groups"]["appearance"]), 12)
                 self.assertEqual(
@@ -176,7 +177,7 @@ class MatrixCarriesParameterCoverageTests(unittest.TestCase):
     def test_report_line_carries_parameter_numbers(self):
         out = ADAPTERS["flux"].build_input(load_genome(FULL_GENOME), RenderRequest())
         line = report_line(out)
-        self.assertIn("parameters 14/28 present", line)
+        self.assertIn("parameters 15/28 present", line)
 
 
 if __name__ == "__main__":
@@ -371,3 +372,133 @@ class RefusalReportingTests(unittest.TestCase):
                 )
         finally:
             pathlib.Path(path).unlink()
+
+
+class AnimationMappingTests(unittest.TestCase):
+    """Item 2: the 0/6 animation group, mapped or refused by name."""
+
+    FULL_MOTION = {
+        "posture": "upright",
+        "gait": "measured stride",
+        "gesture_set": "open-handed",
+        "idle_motion": "subtle sway",
+        "blink_rate": 15,
+    }
+
+    def genome(self, **motion):
+        return load_genome(
+            {
+                "schema_version": "sid-character-genome/1.0",
+                "age": 30,
+                "motion": motion,
+                "expressions": {"range": ["neutral", "warm smile"]},
+            }
+        )
+
+    def test_posture_reaches_the_prompt_of_both_still_lanes(self):
+        for name in ADAPTERS:
+            with self.subTest(adapter=name):
+                out = ADAPTERS[name].build_input(
+                    self.genome(posture="upright"), RenderRequest()
+                )
+                self.assertIn("upright posture", out.prompt)
+                self.assertIn("animation.posture", out.parameter_report["honoured_ids"])
+
+    def test_posture_changes_the_prompt(self):
+        seated = ADAPTERS["flux"].build_input(self.genome(posture="seated"), RenderRequest())
+        upright = ADAPTERS["flux"].build_input(self.genome(posture="upright"), RenderRequest())
+        self.assertNotEqual(seated.prompt, upright.prompt)
+        self.assertIn("seated posture", seated.prompt)
+
+    def test_the_temporal_animation_parameters_never_reach_a_still_prompt(self):
+        genome = self.genome(**self.FULL_MOTION)
+        for name in ADAPTERS:
+            with self.subTest(adapter=name):
+                out = ADAPTERS[name].build_input(genome, RenderRequest())
+                for fragment in ("measured stride", "open-handed", "subtle sway"):
+                    self.assertNotIn(fragment, out.prompt)
+                self.assertEqual(
+                    set(out.parameter_report["refused_ids"]) & {
+                        "animation.gait",
+                        "animation.gesture_set",
+                        "animation.idle_motion",
+                        "animation.blink_rate",
+                        "animation.expression_range",
+                    },
+                    {
+                        "animation.gait",
+                        "animation.gesture_set",
+                        "animation.idle_motion",
+                        "animation.blink_rate",
+                        "animation.expression_range",
+                    },
+                )
+
+    def test_every_refused_animation_parameter_carries_the_renderer_wording(self):
+        genome = self.genome(**self.FULL_MOTION)
+        out = ADAPTERS["flux"].build_input(genome, RenderRequest())
+        details = {d["parameter"]: d["reason"] for d in out.parameter_report["refused_details"]}
+        self.assertEqual(
+            details["animation.gait"],
+            "no current adapter has a gait channel: needs a temporal (video) lane",
+        )
+        self.assertEqual(
+            details["animation.gesture_set"],
+            "no current adapter has a gesture channel: a gesture set is a vocabulary over time",
+        )
+        self.assertEqual(
+            details["animation.idle_motion"],
+            "no current adapter has an idle-motion channel: needs a temporal (video) lane",
+        )
+        self.assertEqual(
+            details["animation.expression_range"],
+            "expression range is a sequence; a still frame renders one expression",
+        )
+        self.assertEqual(
+            details["animation.blink_rate"],
+            "blink rate is temporal; a still frame has no blink",
+        )
+
+    def test_animation_group_numbers_are_one_of_six_for_both_lanes(self):
+        genome = self.genome(**self.FULL_MOTION)
+        for name in ADAPTERS:
+            with self.subTest(adapter=name):
+                report = ADAPTERS[name].build_input(genome, RenderRequest()).parameter_report
+                self.assertEqual(report["groups"]["animation"]["present"], 6)
+                self.assertEqual(report["groups"]["animation"]["honoured"], 1)
+                self.assertEqual(report["groups"]["animation"]["refused"], 5)
+                self.assertAlmostEqual(report["groups"]["animation"]["coverage"], 1 / 6)
+
+    def test_parameter_line_for_animation_is_exact(self):
+        out = ADAPTERS["zimage"].build_input(
+            self.genome(posture="upright", gait="measured stride"), RenderRequest()
+        )
+        self.assertEqual(
+            parameter_line(out),
+            "zimage: parameters 2/4 honoured, refused 2: animation.gait [no current "
+            "adapter has a gait channel: needs a temporal (video) lane], "
+            "animation.expression_range [expression range is a sequence; a still "
+            "frame renders one expression]",
+        )
+
+    def test_the_matrix_says_which_parameters_no_adapter_can_honour(self):
+        matrix = support_matrix()
+        unsupported = {
+            item["parameter"]: item["reason"]
+            for item in matrix["parameters"]["unsupported_by_all"]
+        }
+        union = set()
+        for adapter in ADAPTERS.values():
+            union |= set(adapter.supported_parameters)
+        self.assertEqual(set(unsupported), set(CANONICAL_PARAMETER_IDS) - union)
+        # posture is mapped by both lanes; the five temporal ones are named here
+        self.assertNotIn("animation.posture", unsupported)
+        for pid in (
+            "animation.gait",
+            "animation.gesture_set",
+            "animation.idle_motion",
+            "animation.expression_range",
+            "animation.blink_rate",
+        ):
+            self.assertIn(pid, unsupported)
+            self.assertTrue(unsupported[pid].strip())

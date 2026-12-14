@@ -30,7 +30,7 @@ from ..contract import (
     Tier,
 )
 from ..genome import CanonicalGenome
-from ..mapping import personality_fragments
+from ..mapping import motion_fragments, personality_fragments
 
 ZIMAGE_ADAPTER_VERSION = "0.1.0a1"
 
@@ -50,6 +50,10 @@ SUPPORTED_TRAITS = frozenset(
         "hair",
         "skin",
         "body",
+        # The motion section is consumed at parameter level: posture is mapped
+        # to prompt.posture, while gait/gesture/idle/expression-range/blink are
+        # refused by name in the parameter report (see mapping.MOTION_FIELDS).
+        "motion",
         "seed",
         "num_frames",
     }
@@ -76,6 +80,9 @@ SUPPORTED_PARAMETERS = frozenset(
         # Energy and temperament are expression directions and this lane
         # renders a neutral expression only; both are refused by name.
         "personality.formality",
+        # Animation: a draft still can show a stance, so posture maps to
+        # prompt.posture; the temporal animation parameters are refused.
+        "animation.posture",
     }
 )
 
@@ -95,7 +102,6 @@ UNSUPPORTED_REASONS = {
     "clothing": "draft prompt lane has no wardrobe mapping yet",
     "accessories": "draft prompt lane has no accessory mapping yet",
     "expressions": "draft lane renders a neutral expression only",
-    "motion": "still-image draft: no motion, gait or gesture channel",
     "voice": "still-image draft: voice is bound elsewhere (voice DNA)",
     "geometry": "2D draft lane does not consume 3D geometry",
     "textures": "2D draft lane does not consume texture assets",
@@ -164,6 +170,7 @@ class ZImageAdapter(RenderAdapter):
 
         # Personality parameters this lane maps, from the explicit field table.
         parts.extend(personality_fragments(genome.raw, self.supported_parameters))
+        parts.extend(motion_fragments(genome.raw, self.supported_parameters))
 
         extras = genome.describe("canonical_parameters")
         if extras:
