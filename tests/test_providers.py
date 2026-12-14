@@ -328,3 +328,107 @@ class CredentialReferenceTests(RegistryFileTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CredentialDisciplineTests(RegistryFileTestCase):
+    """Item 2: references only, refused by name, never resolved at load."""
+
+    LITERAL_VALUES = (
+        "sk-live-51H8xQ2eZvKYlo2C",
+        "AKIAIOSFODNN7EXAMPLE",
+        "ghp_0123456789abcdefghijklmnopqrstuvwxyz",
+        "correct-horse-battery-staple",
+        "Bearer abcdef0123456789",
+    )
+
+    def test_a_literal_key_under_a_secret_field_is_refused_by_name(self):
+        for key in ("api_key", "token", "secret", "password", "credential"):
+            for value in self.LITERAL_VALUES:
+                with self.subTest(key=key, value=value[:12]):
+                    doc = document()
+                    doc["adapters"]["flux"][key] = value
+                    with self.assertRaises(RegistryDocumentError) as ctx:
+                        ProviderDocument.from_mapping(doc)
+                    message = str(ctx.exception)
+                    self.assertIn(key, message)
+                    self.assertIn("credential_ref", message)
+                    self.assertNotIn(value, message)  # never echo the value
+
+    def test_a_literal_key_as_credential_ref_is_refused(self):
+        for value in self.LITERAL_VALUES:
+            with self.subTest(value=value[:12]):
+                doc = document()
+                doc["adapters"]["flux"]["credential_ref"] = value
+                with self.assertRaises(RegistryDocumentError) as ctx:
+                    ProviderDocument.from_mapping(doc)
+                self.assertIn("reference", str(ctx.exception))
+
+    def test_a_role_cannot_smuggle_a_value_either(self):
+        doc = document()
+        doc["roles"]["final"]["api_key"] = "sk-live-51H8xQ2eZvKYlo2C"
+        with self.assertRaises(RegistryDocumentError) as ctx:
+            ProviderDocument.from_mapping(doc)
+        self.assertIn("api_key", str(ctx.exception))
+
+    def test_a_credential_reference_is_never_resolved_at_load(self):
+        import os
+        from unittest import mock
+
+        doc = document()
+        doc["adapters"]["flux"]["credential_ref"] = "env:SID_TEST_PROVIDER_TOKEN"
+        self.write(doc)
+
+        class ExplodingEnviron(dict):
+            def __getitem__(self, key):  # pragma: no cover - must not run
+                raise AssertionError(f"the registry resolved an environment value: {key}")
+
+            def get(self, key, default=None):  # pragma: no cover - must not run
+                raise AssertionError(f"the registry resolved an environment value: {key}")
+
+        def exploding_getenv(key, default=None):  # pragma: no cover - must not run
+            raise AssertionError(f"os.getenv was called for {key}")
+
+        os.environ["SID_TEST_PROVIDER_TOKEN"] = "env-value-that-must-not-appear"
+        try:
+            with mock.patch("os.environ", ExplodingEnviron()), mock.patch(
+                "os.getenv", exploding_getenv
+            ):
+                registry = ProviderRegistry(self.path)
+                result = registry.dispatch(GENOME, "final")
+        finally:
+            del os.environ["SID_TEST_PROVIDER_TOKEN"]
+
+        self.assertEqual(result.credential_ref, "env:SID_TEST_PROVIDER_TOKEN")
+        self.assertNotIn("env-value-that-must-not-appear", json.dumps(result.model_input.to_dict()))
+        self.assertNotIn("env-value-that-must-not-appear", repr(result))
+
+    def test_a_file_reference_is_not_read_at_load(self):
+        import io
+        from unittest import mock
+
+        doc = document()
+        doc["adapters"]["flux"]["credential_ref"] = "file:/etc/hostname"
+        self.write(doc)
+
+        opened: list[str] = []
+        real_open = io.open
+
+        def recording_open(file, *args, **kwargs):
+            opened.append(str(file))
+            return real_open(file, *args, **kwargs)
+
+        with mock.patch("io.open", recording_open):
+            result = ProviderRegistry(self.path).dispatch(GENOME, "final")
+
+        self.assertEqual(result.credential_ref, "file:/etc/hostname")
+        self.assertNotIn("/etc/hostname", opened)
+        self.assertEqual(opened, [str(self.path)])
+
+    def test_every_credential_scheme_is_returned_verbatim(self):
+        for scheme in ("vault:", "env:", "kms:", "file:"):
+            with self.subTest(scheme=scheme):
+                doc = document()
+                reference = f"{scheme}acme/flux-key"
+                doc["adapters"]["flux"]["credential_ref"] = reference
+                result = self.registry(doc).dispatch(GENOME, "final")
+                self.assertEqual(result.credential_ref, reference)
