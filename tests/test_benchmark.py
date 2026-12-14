@@ -1,5 +1,6 @@
 """Tests for the §14 consistency benchmark harness skeleton."""
 
+import os
 import unittest
 
 from sid_render_adapters.benchmark import (
@@ -66,16 +67,36 @@ class StubEmbedderTests(unittest.TestCase):
 
 
 class WeightsGateTests(unittest.TestCase):
-    def test_auraceface_without_weights_raises(self):
+    def test_auraface_is_fenced_out_by_policy(self):
         with self.assertRaises(WeightsUnavailable) as ctx:
             AuraFaceEmbedder().embed(solid_frame(0))
-        self.assertIn("decision 8", str(ctx.exception))
+        self.assertIn("fenced out", str(ctx.exception))
+
+    def test_dinov2_without_weights_raises_by_name(self):
+        with self.assertRaises(WeightsUnavailable) as ctx:
+            DINOv2Embedder().embed(solid_frame(0))
+        self.assertIn("no weights supplied", str(ctx.exception))
 
     def test_dinov2_with_missing_path_raises(self):
         with self.assertRaises(WeightsUnavailable):
             DINOv2Embedder("/nonexistent/weights.safetensors").embed(
                 solid_frame(0)
             )
+
+    # Real free-route run, only when the caller supplies local ONNX weights
+    # (SID_DINOV2_ONNX=/path/to/dinov2-small-int8.onnx) and onnxruntime is
+    # installed. Skipped by name otherwise - a skip is never a pass.
+    @unittest.skipUnless(
+        os.environ.get("SID_DINOV2_ONNX")
+        and os.path.exists(os.environ.get("SID_DINOV2_ONNX", "")),
+        "SID_DINOV2_ONNX not set to a local ONNX file (free route, caller-supplied)",
+    )
+    def test_dinov2_real_onnx_smoke(self):
+        e = DINOv2Embedder(os.environ["SID_DINOV2_ONNX"])
+        a = patterned_frame(0, seed=3)
+        va, vb = e.embed(a), e.embed(a)
+        self.assertEqual(len(va), 384)
+        self.assertAlmostEqual(cosine(va, vb), 1.0)
 
     def test_real_backends_flagged_real(self):
         self.assertTrue(AuraFaceEmbedder().real_metric)

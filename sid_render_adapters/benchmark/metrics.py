@@ -1,12 +1,13 @@
 """Identity metrics for the BuseyCard consistency benchmark (§14).
 
-Seams, not implementations:
-
-- ``AuraFaceEmbedder`` and ``DINOv2Embedder`` are the real metric
-  backends. Their model weights must not be downloaded or bundled before
-  open decision 8 (character reconstruction engine and commercial asset
-  licenses), so both raise ``WeightsUnavailable`` until weights are
-  supplied by an approved path.
+Licence posture (2026-12-14 decision, `docs/licence-posture.md`): licences
+no longer block development. The free/local route is DINOv2-small
+(Apache-2.0) as an ONNX file supplied by the caller via ``weights_path``
+— this repo bundles no weights and fetches none itself. Without a
+supplied ONNX file (or without the optional ``onnxruntime`` package)
+``DINOv2Embedder`` raises ``WeightsUnavailable`` naming the exact stop.
+``AuraFaceEmbedder`` stays fenced out (InsightFace-adjacent identity
+stack); it raises ``WeightsUnavailable`` by policy, never silently.
 - ``DeterministicStubEmbedder`` is a **test-only** stand-in that keeps the
   harness executable offline. It is not a real identity metric and must
   never be reported as AuraFace/DINOv2 evidence.
@@ -33,7 +34,7 @@ DINOV2_MEAN = 0.70
 
 
 class WeightsUnavailable(RuntimeError):
-    """Metric weights are not present; open decision 8 gates their use."""
+    """Metric weights are not present or not permitted on this route."""
 
 
 class IdentityEmbedder(ABC):
@@ -95,45 +96,110 @@ class DeterministicStubEmbedder(IdentityEmbedder):
 
 
 class _WeightsGatedEmbedder(IdentityEmbedder):
-    """Shared gate: no weights are fetched by this repository, ever."""
+    """Shared gate: no weights are fetched or bundled by this repository.
+
+    Weights arrive only as a caller-supplied local file path; the embedder
+    either runs on that file or refuses by name with the exact stop.
+    """
 
     real_metric = True
 
     def __init__(self, weights_path: str | None = None) -> None:
         self.weights_path = weights_path
 
-    def _require_weights(self) -> None:
+    def _require_local_file(self) -> str:
         if not self.weights_path:
             raise WeightsUnavailable(
-                f"{self.name}: no weights supplied. Open decision 8 gates "
-                "model-weight downloads for commercial use; this repository "
-                "contains no weight-fetching code."
+                f"{self.name}: no weights supplied. Pass weights_path= pointing "
+                "at a locally supplied ONNX file; this repository fetches and "
+                "bundles no weights."
             )
         if not os.path.exists(self.weights_path):
             raise WeightsUnavailable(
                 f"{self.name}: weights not found at {self.weights_path!r}. "
-                "Weights must arrive through an approved path after decision 8."
+                "Supply the ONNX file locally (size/licence recorded by caller)."
             )
-        raise NotImplementedError(
-            f"{self.name}: inference backend lands with the approved "
-            "metric stack (no torch dependency in the skeleton)."
-        )
-
-    def embed(self, frame: Frame) -> list[float]:
-        self._require_weights()
-        raise AssertionError("unreachable")  # pragma: no cover
+        return self.weights_path
 
 
 class AuraFaceEmbedder(_WeightsGatedEmbedder):
-    """AuraFace identity similarity backend (§14 target: >= 0.40)."""
+    """AuraFace backend, FENCED OUT by licence posture (2026-12-14).
 
-    name = "auraceface"
+    InsightFace-adjacent identity stacks stay out of the free route and
+    out of the shipped code path. A future premium face-identity route,
+    if ever needed, is a registry-selected adapter declared
+    `enabled: false` with a vault reference, not this embedder.
+    """
+
+    name = "auraface"
+
+    def embed(self, frame: Frame) -> list[float]:
+        raise WeightsUnavailable(
+            "auraface: fenced out by licence posture - InsightFace-adjacent "
+            "identity stack is not permitted in this repo; use the DINOv2 "
+            "free route or a registry-selected premium adapter (off by default)."
+        )
 
 
 class DINOv2Embedder(_WeightsGatedEmbedder):
-    """DINOv2 similarity backend (§14 target: >= 0.70)."""
+    """DINOv2 similarity backend (target >= 0.70), free/local route.
+
+    Runs a caller-supplied DINOv2-small ONNX export (Apache-2.0 weights)
+    through the optional `onnxruntime` package. Embedding is the CLS
+    token of `last_hidden_state`, L2-normalized. Frame pixels are
+    nearest-neighbour resized to 224x224 and ImageNet-normalized - a
+    declared approximation, not the reference processor's centre-crop.
+    """
 
     name = "dinov2"
+    _SIZE = 224
+    _MEAN = (0.485, 0.456, 0.406)
+    _STD = (0.229, 0.224, 0.225)
+
+    def __init__(self, weights_path: str | None = None) -> None:
+        super().__init__(weights_path)
+        self._session = None
+
+    def _runtime(self):
+        path = self._require_local_file()
+        if not path.endswith(".onnx"):
+            raise WeightsUnavailable(
+                f"dinov2: weights at {path!r} are not an .onnx file; the free "
+                "route runs ONNX exports only (no torch dependency here)."
+            )
+        try:
+            import onnxruntime as ort  # optional dependency, by design
+        except ImportError as exc:
+            raise WeightsUnavailable(
+                "dinov2: onnxruntime is not installed (optional dependency); "
+                "install it next to the supplied ONNX weights to run the pixel stage."
+            ) from exc
+        if self._session is None:
+            self._session = ort.InferenceSession(
+                path, providers=["CPUExecutionProvider"]
+            )
+        return self._session
+
+    def embed(self, frame: Frame) -> list[float]:
+        session = self._runtime()
+        try:
+            import numpy as np
+        except ImportError as exc:  # pragma: no cover - ort implies numpy
+            raise WeightsUnavailable(
+                "dinov2: numpy is not installed alongside onnxruntime."
+            ) from exc
+        size = self._SIZE
+        w, h, px = frame.width, frame.height, frame.pixels
+        arr = np.empty((1, 3, size, size), dtype=np.float32)
+        for y in range(size):
+            sy = min(y * h // size, h - 1)
+            for x in range(size):
+                sx = min(x * w // size, w - 1)
+                i = 3 * (sy * w + sx)
+                for c in range(3):
+                    arr[0, c, y, x] = (px[i + c] / 255.0 - self._MEAN[c]) / self._STD[c]
+        out = session.run(None, {"pixel_values": arr})[0]
+        return _normalize([float(v) for v in out[0][0]])
 
 
 def _normalize(vec: list[float]) -> list[float]:

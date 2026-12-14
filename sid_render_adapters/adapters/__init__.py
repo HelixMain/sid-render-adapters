@@ -7,9 +7,9 @@ from .zimage import ZImageAdapter
 ADAPTERS: dict[str, RenderAdapter] = {
     "flux": FLUXAdapter(),
     "zimage": ZImageAdapter(),
-    # "sdxl": SDXLAdapter(),            # next milestone, pending decision 8
-    # "wan22": Wan22Adapter(),          # video lane, pending decision 8
-    # "seedance20": SeedanceAdapter(),  # API lane, pending decision 8
+    # Premium lanes stay registry-only (`enabled: false`, vault refs) until
+    # an adapter module lands here: sdxl, wan22 (video), seedance20 (API).
+    # Declaring them in a registry document is refused at dispatch by name.
 }
 
 

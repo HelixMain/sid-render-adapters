@@ -4,7 +4,9 @@
   "project": "launch",
   "adapters": {
     "flux": {"enabled": true, "credential_ref": "vault:acme/flux"},
-    "zimage": {"enabled": true}
+    "zimage": {"enabled": true},
+    "seedance20": {"enabled": false, "credential_ref": "vault:acme/seedance20"},
+    "nanobanana": {"enabled": false, "credential_ref": "vault:acme/nanobanana"}
   },
   "roles": {
     "final": {"adapter": "flux", "required_traits": ["camera_angles"]},

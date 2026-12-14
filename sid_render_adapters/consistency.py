@@ -12,11 +12,12 @@ Two stages, reported separately and never conflated:
    (coverage 1.0, no silent drops); Tier B LoRA bindings match the manifest.
    Across routes: both embedded the identical hash.
 
-2. **Pixel identity stage (§14 AuraFace/DINOv2)** — gated on open decision 8
-   (character-engine license / commercial asset weights). Without an approved
-   embedder the gate reports ``status: blocked`` with that exact reason and
-   **no numbers are claimed**. If a real embedder and a frame sequence are
-   supplied, ``evaluate_sequence`` runs and the numbers are attached.
+2. **Pixel identity stage (AuraFace/DINOv2)** — licences no longer block
+   this (2026-12-14 decision, `docs/licence-posture.md`). The free/local
+   route is DINOv2-small ONNX supplied by the caller. Without a real
+   embedder + frame sequence the gate reports ``status: blocked`` with
+   the exact reason and **no numbers are claimed**; with one supplied,
+   ``evaluate_sequence`` runs and the measured numbers are attached.
 
 This is not a promise of pixel-identical output. It is a statement that the
 identity each renderer received and reported is the same identity, plus the
@@ -41,11 +42,14 @@ from .genome import load_genome
 from .identity_store import IdentityStore
 from .traits import GENOME_TRAITS, REQUEST_TRAITS
 
+# Historical name kept for import compatibility; the licence gate it
+# named was lifted 2026-12-14 (see docs/licence-posture.md).
 DECISION_8_REASON = (
-    "AuraFace/DINOv2 weights withheld: open decision 8 (character-engine "
-    "license / commercial asset weights) is not decided, so no pixel identity "
-    "numbers are claimed"
+    "pixel stage not run: no real embedder + frame sequence supplied "
+    "(free route: DINOv2Embedder with a caller-supplied ONNX weights_path; "
+    "see docs/licence-posture.md) - no pixel identity numbers are claimed"
 )
+PIXEL_STAGE_BLOCKED_REASON = DECISION_8_REASON
 
 
 @dataclass(frozen=True)
