@@ -99,7 +99,8 @@ class DocumentValidationTests(RegistryFileTestCase):
         doc["adapters"]["flux"]["credential_ref"] = "sk-live-abcdef123456"
         with self.assertRaises(RegistryDocumentError) as ctx:
             ProviderDocument.from_mapping(doc)
-        self.assertIn("Store a reference, never a value", str(ctx.exception))
+        self.assertIn("store a reference, never a value", str(ctx.exception))
+        self.assertNotIn("sk-live-abcdef123456", str(ctx.exception))
 
     def test_a_secret_key_is_refused_by_name(self):
         for key in ("token", "api_key", "secret", "password", "credential"):
@@ -375,7 +376,7 @@ class CredentialDisciplineTests(RegistryFileTestCase):
         from unittest import mock
 
         doc = document()
-        doc["adapters"]["flux"]["credential_ref"] = "env:SID_TEST_PROVIDER_TOKEN"
+        doc["adapters"]["flux"]["credential_ref"] = "env:ACME_SID_TEST_PROVIDER_TOKEN"
         self.write(doc)
 
         class ExplodingEnviron(dict):
@@ -388,7 +389,7 @@ class CredentialDisciplineTests(RegistryFileTestCase):
         def exploding_getenv(key, default=None):  # pragma: no cover - must not run
             raise AssertionError(f"os.getenv was called for {key}")
 
-        os.environ["SID_TEST_PROVIDER_TOKEN"] = "env-value-that-must-not-appear"
+        os.environ["ACME_SID_TEST_PROVIDER_TOKEN"] = "env-value-that-must-not-appear"
         try:
             with mock.patch("os.environ", ExplodingEnviron()), mock.patch(
                 "os.getenv", exploding_getenv
@@ -396,9 +397,9 @@ class CredentialDisciplineTests(RegistryFileTestCase):
                 registry = ProviderRegistry(self.path)
                 result = registry.dispatch(GENOME, "final")
         finally:
-            del os.environ["SID_TEST_PROVIDER_TOKEN"]
+            del os.environ["ACME_SID_TEST_PROVIDER_TOKEN"]
 
-        self.assertEqual(result.credential_ref, "env:SID_TEST_PROVIDER_TOKEN")
+        self.assertEqual(result.credential_ref, "env:ACME_SID_TEST_PROVIDER_TOKEN")
         self.assertNotIn("env-value-that-must-not-appear", json.dumps(result.model_input.to_dict()))
         self.assertNotIn("env-value-that-must-not-appear", repr(result))
 

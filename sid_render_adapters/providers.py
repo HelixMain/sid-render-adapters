@@ -162,13 +162,42 @@ def _check_credential_ref(value: Any, where: str) -> str | None:
             f"{where}: credential_ref must be a single reference token, not a value"
         )
     if not value.startswith(CREDENTIAL_SCHEMES):
+        # Never echo the value: a mis-pasted key must not be copied into an
+        # error, a log line or a job record by this refusal.
         raise RegistryDocumentError(
             f"{where}: credential_ref must start with one of "
-            f"{list(CREDENTIAL_SCHEMES)}; got {value!r}. Store a reference, never a value."
+            f"{list(CREDENTIAL_SCHEMES)}; store a reference, never a value."
         )
     if len(value) > 200:
         raise RegistryDocumentError(f"{where}: credential_ref is too long to be a reference")
     return value
+
+
+def _check_tenant_scope(reference: str | None, company: str, where: str) -> None:
+    """A reference that declares a namespace must declare *this* company's.
+
+    Without this, a registry document for one tenant can name another tenant's
+    credential (`vault:globex/flux`) and dispatch it as its own. The rule is
+    deliberately modest: a reference with no declared namespace segment stays
+    legal, so existing host paths and bare names keep working, but a declared
+    segment must match the document's `company`.
+    """
+    if reference is None:
+        return
+    rest = reference.split(":", 1)[1]
+    if "/" in rest:
+        declared, expected = rest.split("/", 1)[0], company
+    elif "_" in rest:
+        declared, expected = rest.split("_", 1)[0].upper(), company.upper()
+    else:
+        return
+    if declared == "":  # an absolute path (file:/etc/...), no tenant segment
+        return
+    if declared != expected:
+        raise TenancyError(
+            f"{where}: credential_ref names namespace {declared!r}, not the "
+            f"declaring company {company!r}; refusing a cross-tenant credential reference"
+        )
 
 
 def _reject_secret_keys(entry: Mapping[str, Any], allowed: frozenset[str], where: str) -> None:
@@ -261,10 +290,12 @@ class ProviderDocument:
             enabled = entry.get("enabled", True)
             if not isinstance(enabled, bool):
                 raise RegistryDocumentError(f"{where}: 'enabled' must be true or false")
+            credential_ref = _check_credential_ref(entry.get("credential_ref"), where)
+            _check_tenant_scope(credential_ref, company, where)
             adapters[str(adapter_id)] = AdapterEntry(
                 adapter_id=str(adapter_id),
                 enabled=enabled,
-                credential_ref=_check_credential_ref(entry.get("credential_ref"), where),
+                credential_ref=credential_ref,
             )
 
         roles_raw = data.get("roles")
@@ -300,12 +331,14 @@ class ProviderDocument:
             allow_partial = entry.get("allow_partial", False)
             if not isinstance(allow_partial, bool):
                 raise RegistryDocumentError(f"{where}: 'allow_partial' must be true or false")
+            role_credential = _check_credential_ref(entry.get("credential_ref"), where)
+            _check_tenant_scope(role_credential, company, where)
             roles[str(role)] = RoleBinding(
                 role=str(role),
                 adapter_id=adapter_id,
                 required_traits=tuple(required_traits),
                 required_parameters=tuple(required_parameters),
-                credential_ref=_check_credential_ref(entry.get("credential_ref"), where),
+                credential_ref=role_credential,
                 allow_partial=allow_partial,
             )
 
