@@ -417,8 +417,13 @@ class ProviderRegistry:
         self,
         path: str | pathlib.Path,
         adapters: Mapping[str, RenderAdapter] | None = None,
+        audit: object | None = None,
     ) -> None:
         self.path = pathlib.Path(path)
+        # Optional append-only decision log (§13): with one present every
+        # dispatch records allow or refuse before planning, and a log that
+        # cannot be written refuses the dispatch instead of running unlogged.
+        self._audit = audit
         self._adapters = dict(ADAPTERS if adapters is None else adapters)
         self._cached: ProviderDocument | None = None
         self._stamp: tuple[int, int] | None = None
@@ -484,6 +489,10 @@ class ProviderRegistry:
 
     # -- dispatch ------------------------------------------------------
 
+    def _record(self, entry: dict[str, Any]) -> None:
+        if self._audit is not None:
+            self._audit.append(entry)
+
     def dispatch(
         self,
         genome: CanonicalGenome | Mapping[str, Any],
@@ -493,8 +502,33 @@ class ProviderRegistry:
         company: str | None = None,
     ) -> DispatchResult:
         """Build the model input through the adapter the document selects."""
-        document = self.document()
-        binding, adapter = self.resolve(role, company=company)
+        try:
+            document = self.document()
+            binding, adapter = self.resolve(role, company=company)
+        except (TenancyError, RegistryDocumentError) as exc:
+            self._record(
+                {
+                    "decision": "refuse",
+                    "code": "tenancy.refused" if isinstance(exc, TenancyError) else "registry.refused",
+                    "surface": "ProviderRegistry.dispatch",
+                    "actor": role,
+                    "sid": None,
+                    "tenant": company,
+                    "note": str(exc),
+                }
+            )
+            raise
+        self._record(
+            {
+                "decision": "allow",
+                "code": "dispatch.allowed",
+                "surface": "ProviderRegistry.dispatch",
+                "actor": role,
+                "sid": None,
+                "tenant": document.company,
+                "note": f"{role} -> {adapter.name}",
+            }
+        )
         document = self.document()
         request = request or RenderRequest()
 

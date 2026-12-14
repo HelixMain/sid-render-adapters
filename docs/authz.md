@@ -15,6 +15,9 @@ authorisation check.
 | 6 | `ProviderRegistry.dispatch` | `providers.py:494` → `document()` | the document is re-read at job time and re-validated, so editing a registry to a foreign reference fails the job loudly instead of dispatching | "an edited cross-tenant reference fails loudly not silently" |
 | 7 | dispatch result | `providers.py` `DispatchPlan.credential_ref` | the plan carries the reference only; no resolution, no value | "dispatch reports the credential reference never a value" |
 
+| 8 | `ProviderRegistry.dispatch` | `providers.py` `_record`, `audit.py` | one append per decision: `dispatch.allowed` with the company, or `tenancy.refused`/`registry.refused` with the role; unwritable log refuses the dispatch | `tests/test_audit.py` "an unwritable log refuses the dispatch" |
+| 9 | listing | `python3 -m sid_render_adapters.audit <path>` | owner-only: local file read, no write verb | "the CLI" case in `tests/test_audit.py` |
+
 ## Rotation
 
 Not applicable at this layer: the registry names a reference, and rotation of the
