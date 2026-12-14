@@ -59,6 +59,15 @@ adapter from a small JSON document — one per company/project — which is
    model input, whose `genome_hash` is the same for every adapter. Swapping the
    adapter changes the renderer, never the character.
 
+## Premium talking lane
+
+`lipsync` is a registered adapter (`sid_render_adapters/adapters/lipsync.py`)
+but a premium lane: the example registry keeps it `enabled: false` with
+`vault:acme/lipsync`, so a `talking` role pointing at it is refused by name
+(`AdapterDisabled`) until an operator enables it. Swapping or re-credentialing
+that entry leaves `genome_hash`/`manifest_hash` and the parameter report
+unchanged — only the registry digest moves.
+
 ## Proof: swap without restart, hashes unchanged
 
 ```python

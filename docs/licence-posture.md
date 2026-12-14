@@ -33,13 +33,32 @@ Selecting a premium/absent adapter at dispatch is refused by name
 `docs/provider-registry.example.json` (`seedance20`, `nanobanana`,
 both `enabled: false`).
 
-## Voice/avatar sync
+## Voice/avatar sync (talking lane)
 
 Still-image adapters refuse the `voice` trait by name ("voice is bound
-elsewhere (voice DNA)") — never silently dropped, never faked.
-Lip-sync/talking-avatar is a premium registry-only lane (no adapter
-module in `ADAPTERS` yet); until one lands, dispatch to it is refused
-by name and the item is reported as *declared-unsupported*, not done.
+elsewhere (voice DNA)") — never silently dropped, never faked. The
+talking lane now has a real adapter module: `adapters/lipsync.py`
+(`lipsync` in `ADAPTERS`), behind the same `RenderAdapter` port.
+
+- **Free/local route — declared unavailable by name on this host.**
+  `free_local_route()` and `capability_declaration()` state the exact
+  missing items: no MuseTalk/EchoMimic checkpoint, `torch` not installed,
+  no CUDA device, and no lip-sync inference backend ships in this repo.
+  Weights are never fetched or bundled. `LipSyncAdapter.render_frames()`
+  raises `LipSyncUnavailable` naming what is missing; it never returns
+  placeholder frames or a stubbed pass.
+- **Job spec is not a frame.** `build_input()` emits the audio-driven
+  talking-head job specification with `frames_produced: false`, the
+  runtime probe result and the embedded `genome_hash`.
+- **Premium route stays registry-only, off by default.** `heygen`,
+  `liveavatar` and `higgsfield` are declared in `PREMIUM_LIPSYNC_ADAPTERS`
+  with `enabled: false` and vault credential references only; the example
+  registry keeps `lipsync` `enabled: false` with `vault:acme/lipsync`.
+  Dispatch to a disabled adapter is refused by name (`AdapterDisabled`).
+- **Honest limit:** real talking frames need weights, a GPU host with
+  torch and an inference backend (or a premium provider with live
+  credentials). None of those exist here, so no frames are produced and
+  no QC numbers are claimed for this lane.
 
 ## Previously blocked-on-licence items, now
 

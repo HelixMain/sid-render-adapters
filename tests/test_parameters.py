@@ -38,6 +38,13 @@ from sid_render_adapters.parameters import (
 
 MATRIX_PATH = pathlib.Path(__file__).resolve().parents[1] / "docs" / "support-matrix.json"
 
+# The still-image lanes share the appearance/personality/animation mapping this
+# suite describes. The talking lane (``lipsync``) maps only the voice profile
+# reference by design and is exercised in ``tests/test_lipsync.py``.
+STILL_ADAPTERS = {
+    name: adapter for name, adapter in ADAPTERS.items() if name in ("flux", "zimage")
+}
+
 # One value per canonical parameter, nested where the registry says.
 FULL_GENOME = {
     "schema_version": "sid-character-genome/1.0",
@@ -133,7 +140,7 @@ class RegistryTests(unittest.TestCase):
     def test_support_numbers_are_per_adapter_and_group(self):
         numbers = support_numbers(ADAPTERS)
         self.assertEqual(numbers["canonical_total"], 28)
-        for name in ADAPTERS:
+        for name in STILL_ADAPTERS:
             with self.subTest(adapter=name):
                 self.assertEqual(numbers[name]["total"], 28)
                 self.assertEqual(numbers[name]["groups"]["appearance"], {"supported": 12, "total": 14})
@@ -157,6 +164,8 @@ class MatrixCarriesParameterCoverageTests(unittest.TestCase):
     def test_matrix_reports_parameter_support_per_adapter(self):
         matrix = support_matrix()
         for row in matrix["adapters"]:
+            if row["adapter"] not in STILL_ADAPTERS:
+                continue
             with self.subTest(adapter=row["adapter"]):
                 self.assertEqual(row["parameters"]["total"], 28)
                 expected = 15 if row["adapter"] == "flux" else 14
@@ -209,7 +218,7 @@ class PersonalityMappingTests(unittest.TestCase):
         self.assertEqual(len(set(prompts.values())), 3)
 
     def test_formality_changes_the_register_field_of_both_adapters(self):
-        for name in ADAPTERS:
+        for name in STILL_ADAPTERS:
             with self.subTest(adapter=name):
                 adapter = ADAPTERS[name]
                 casual = adapter.build_input(self.genome(formality="casual"), RenderRequest())
@@ -276,12 +285,11 @@ class RefusalReportingTests(unittest.TestCase):
     def test_a_parameter_no_adapter_supports_is_refused_everywhere(self):
         unsupported_by_all = {
             "personality.humour",
-            "voice.profile_ref",
             "voice.pitch",
             "voice.rate",
             "voice.accent",
         }
-        for name, adapter in ADAPTERS.items():
+        for name, adapter in STILL_ADAPTERS.items():
             out = adapter.build_input(load_genome(FULL_GENOME), RenderRequest())
             with self.subTest(adapter=name):
                 self.assertTrue(unsupported_by_all.isdisjoint(adapter.supported_parameters))
@@ -396,7 +404,7 @@ class AnimationMappingTests(unittest.TestCase):
         )
 
     def test_posture_reaches_the_prompt_of_both_still_lanes(self):
-        for name in ADAPTERS:
+        for name in STILL_ADAPTERS:
             with self.subTest(adapter=name):
                 out = ADAPTERS[name].build_input(
                     self.genome(posture="upright"), RenderRequest()
@@ -461,7 +469,7 @@ class AnimationMappingTests(unittest.TestCase):
 
     def test_animation_group_numbers_are_one_of_six_for_both_lanes(self):
         genome = self.genome(**self.FULL_MOTION)
-        for name in ADAPTERS:
+        for name in STILL_ADAPTERS:
             with self.subTest(adapter=name):
                 report = ADAPTERS[name].build_input(genome, RenderRequest()).parameter_report
                 self.assertEqual(report["groups"]["animation"]["present"], 6)

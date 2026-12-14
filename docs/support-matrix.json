@@ -142,6 +142,214 @@
       ]
     },
     {
+      "adapter": "lipsync",
+      "adapter_version": "0.1.0a1",
+      "parameters": {
+        "groups": {
+          "animation": [],
+          "appearance": [],
+          "personality": [],
+          "voice": [
+            "voice.profile_ref"
+          ]
+        },
+        "supported": 1,
+        "total": 28,
+        "unsupported": [
+          {
+            "parameter": "appearance.age",
+            "reason": "lipsync has no field mapping for 'appearance.age'"
+          },
+          {
+            "parameter": "appearance.height_cm",
+            "reason": "lipsync has no field mapping for 'appearance.height_cm'"
+          },
+          {
+            "parameter": "appearance.build",
+            "reason": "lipsync has no field mapping for 'appearance.build'"
+          },
+          {
+            "parameter": "appearance.face_shape",
+            "reason": "lipsync has no field mapping for 'appearance.face_shape'"
+          },
+          {
+            "parameter": "appearance.eye_color",
+            "reason": "lipsync has no field mapping for 'appearance.eye_color'"
+          },
+          {
+            "parameter": "appearance.eye_spacing",
+            "reason": "lipsync has no field mapping for 'appearance.eye_spacing'"
+          },
+          {
+            "parameter": "appearance.nose",
+            "reason": "lipsync has no field mapping for 'appearance.nose'"
+          },
+          {
+            "parameter": "appearance.skin_tone",
+            "reason": "lipsync has no field mapping for 'appearance.skin_tone'"
+          },
+          {
+            "parameter": "appearance.skin_markings",
+            "reason": "lipsync has no field mapping for 'appearance.skin_markings'"
+          },
+          {
+            "parameter": "appearance.hair_color",
+            "reason": "lipsync has no field mapping for 'appearance.hair_color'"
+          },
+          {
+            "parameter": "appearance.hair_style",
+            "reason": "lipsync has no field mapping for 'appearance.hair_style'"
+          },
+          {
+            "parameter": "appearance.hair_length",
+            "reason": "lipsync has no field mapping for 'appearance.hair_length'"
+          },
+          {
+            "parameter": "appearance.clothing",
+            "reason": "prompt lane has no wardrobe mapping yet"
+          },
+          {
+            "parameter": "appearance.accessories",
+            "reason": "prompt lane has no accessory mapping yet"
+          },
+          {
+            "parameter": "personality.temperament",
+            "reason": "demeanour is an expression direction: still-image lanes refuse the expression mapping"
+          },
+          {
+            "parameter": "personality.energy",
+            "reason": "lipsync has no field mapping for 'personality.energy'"
+          },
+          {
+            "parameter": "personality.humour",
+            "reason": "a still frame carries no behaviour over time: humour has no visual field"
+          },
+          {
+            "parameter": "personality.formality",
+            "reason": "lipsync has no field mapping for 'personality.formality'"
+          },
+          {
+            "parameter": "voice.pitch",
+            "reason": "pitch shaping happens in voice DNA, not in the lip-sync lane"
+          },
+          {
+            "parameter": "voice.rate",
+            "reason": "speaking rate comes from the supplied audio track"
+          },
+          {
+            "parameter": "voice.accent",
+            "reason": "accent comes from the supplied audio track"
+          },
+          {
+            "parameter": "animation.posture",
+            "reason": "still-image lane has no posture field declared"
+          },
+          {
+            "parameter": "animation.gait",
+            "reason": "no current adapter has a gait channel: needs a temporal (video) lane"
+          },
+          {
+            "parameter": "animation.gesture_set",
+            "reason": "no current adapter has a gesture channel: a gesture set is a vocabulary over time"
+          },
+          {
+            "parameter": "animation.idle_motion",
+            "reason": "no current adapter has an idle-motion channel: needs a temporal (video) lane"
+          },
+          {
+            "parameter": "animation.expression_range",
+            "reason": "expression range is a sequence; a still frame renders one expression"
+          },
+          {
+            "parameter": "animation.blink_rate",
+            "reason": "blink rate is temporal; a still frame has no blink"
+          }
+        ]
+      },
+      "supported": [
+        "voice",
+        "seed",
+        "reference_images",
+        "lora",
+        "num_frames"
+      ],
+      "supported_count": 5,
+      "tiers": [
+        "A",
+        "B"
+      ],
+      "unsupported": [
+        {
+          "reason": "talking lane animates an already-rendered portrait; it does not reinterpret identity",
+          "trait": "age"
+        },
+        {
+          "reason": "canonical parameters reach this lane through their typed fields only",
+          "trait": "canonical_parameters"
+        },
+        {
+          "reason": "face identity is rendered by the image adapter; the talking lane only animates the portrait",
+          "trait": "face"
+        },
+        {
+          "reason": "hair is rendered by the image adapter; the talking lane does not restyle the portrait",
+          "trait": "hair"
+        },
+        {
+          "reason": "skin is rendered by the image adapter; the talking lane does not restyle the portrait",
+          "trait": "skin"
+        },
+        {
+          "reason": "body is rendered by the image adapter; the talking lane animates a head-and-shoulders portrait",
+          "trait": "body"
+        },
+        {
+          "reason": "portrait wardrobe is already rendered; the talking lane does not restyle the source frame",
+          "trait": "clothing"
+        },
+        {
+          "reason": "portrait accessories are already rendered; the talking lane does not restyle the source frame",
+          "trait": "accessories"
+        },
+        {
+          "reason": "expression is carried by the driving audio, not by the genome expression section",
+          "trait": "expressions"
+        },
+        {
+          "reason": "head and gesture motion follow the driving audio; genome gait/gesture is not consumed",
+          "trait": "motion"
+        },
+        {
+          "reason": "3D geometry belongs to the TalkingHead/VRM live lane, not this 2D talking lane",
+          "trait": "geometry"
+        },
+        {
+          "reason": "2D talking lane does not consume texture assets",
+          "trait": "textures"
+        },
+        {
+          "reason": "2D talking lane does not consume a rig",
+          "trait": "rig"
+        },
+        {
+          "reason": "QC thresholds are not a render input",
+          "trait": "verification_thresholds"
+        },
+        {
+          "reason": "talking lane keeps the source framing; camera angles are not rendered",
+          "trait": "camera_angles"
+        },
+        {
+          "reason": "head pose follows the driving audio; pose references are not consumed",
+          "trait": "pose_references"
+        },
+        {
+          "reason": "2D talking lane does not consume depth",
+          "trait": "depth_map"
+        }
+      ]
+    },
+    {
       "adapter": "zimage",
       "adapter_version": "0.1.0a1",
       "parameters": {
@@ -445,6 +653,28 @@
         "supported": 15,
         "total": 28
       },
+      "lipsync": {
+        "groups": {
+          "animation": {
+            "supported": 0,
+            "total": 6
+          },
+          "appearance": {
+            "supported": 0,
+            "total": 14
+          },
+          "personality": {
+            "supported": 0,
+            "total": 4
+          },
+          "voice": {
+            "supported": 1,
+            "total": 4
+          }
+        },
+        "supported": 1,
+        "total": 28
+      },
       "zimage": {
         "groups": {
           "animation": {
@@ -484,10 +714,6 @@
       {
         "parameter": "personality.humour",
         "reason": "a still frame carries no behaviour over time: humour has no visual field"
-      },
-      {
-        "parameter": "voice.profile_ref",
-        "reason": "audio DNA reference: bound as a voice binding, never rendered as pixels"
       },
       {
         "parameter": "voice.pitch",

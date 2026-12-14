@@ -23,6 +23,13 @@ approves a push; no repository exists under `cryptonomicsed-byte` yet.
     prompt, seed, negative anchors.
   - **Tier B** — character-specific LoRA, versioned and hash-bound to the
     character manifest (`manifest_hash` checked against the genome).
+- `sid_render_adapters.adapters.lipsync` — talking-head (lip-sync) adapter
+  for the premium lane: audio-driven job spec bound to the same genome hash.
+  Its free/local route is declared **unavailable by name** on this host (no
+  weights, no torch, no CUDA, no bundled inference backend) and
+  `render_frames()` refuses with `LipSyncUnavailable` instead of faking
+  frames; hosted providers stay registry-only with `enabled: false` and vault
+  references. See [docs/licence-posture.md](docs/licence-posture.md).
 
 ## Parameter coverage and field mapping
 

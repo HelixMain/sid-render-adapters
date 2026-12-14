@@ -25,6 +25,19 @@ from .genome import (
     compute_manifest_hash,
     load_genome,
 )
+from .adapters.lipsync import (
+    CAPABILITY_SCHEMA as LIPSYNC_CAPABILITY_SCHEMA,
+    FREE_ROUTE_REASON_TEMPLATE,
+    LIPSYNC_ADAPTER_VERSION,
+    PREMIUM_LIPSYNC_ADAPTERS,
+    LipSyncAdapter,
+    LipSyncUnavailable,
+    RouteAvailability,
+    RuntimeProbe,
+    capability_declaration,
+    free_local_route,
+    probe_runtime,
+)
 from .capabilities import (
     MATRIX_SCHEMA,
     adapter_support,
@@ -157,4 +170,15 @@ __all__ = [
     "report_lines",
     "support_matrix",
     "load_genome",
+    "FREE_ROUTE_REASON_TEMPLATE",
+    "LIPSYNC_ADAPTER_VERSION",
+    "LIPSYNC_CAPABILITY_SCHEMA",
+    "LipSyncAdapter",
+    "LipSyncUnavailable",
+    "PREMIUM_LIPSYNC_ADAPTERS",
+    "RouteAvailability",
+    "RuntimeProbe",
+    "capability_declaration",
+    "free_local_route",
+    "probe_runtime",
 ]
