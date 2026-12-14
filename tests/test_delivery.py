@@ -115,7 +115,7 @@ class DeliveryContractTests(DeliveryServerTestCase):
 
     def test_unauthorized_call_is_refused(self):
         with self.assertRaises(DeliveryError) as ctx:
-            self.source(token="not-the-token").manifest()
+            self.source(token="not-a-real-token").manifest()
         self.assertIn("401", str(ctx.exception))
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             urllib.request.urlopen(f"{self.base}/frames", timeout=3)
