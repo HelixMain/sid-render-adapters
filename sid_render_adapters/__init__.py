@@ -2,6 +2,11 @@
 
 Contract: canonical genome in, model input out (handoff §13). The
 identity belongs to no one renderer; adapters are rendering aids only.
+
+Storage is provider-independent (§4): :class:`IdentityStore` holds the one
+canonical genome and hands adapters private copies, failing closed if an
+adapter mutates identity. Adapters declare which canonical traits they
+honour; anything else present is reported, never dropped silently (§8).
 """
 
 from .contract import (
@@ -20,20 +25,44 @@ from .genome import (
     compute_manifest_hash,
     load_genome,
 )
+from .identity_store import (
+    IdentityMutationError,
+    IdentityNotFound,
+    IdentitySnapshot,
+    IdentityStore,
+    ResolvedRender,
+)
+from .traits import (
+    CANONICAL_TRAITS,
+    GENOME_TRAITS,
+    REQUEST_TRAITS,
+    UnsupportedTrait,
+    UnsupportedTraitError,
+)
 
 __version__ = "0.1.0a1"
 
 __all__ = [
     "AGE_FLOOR",
+    "CANONICAL_TRAITS",
     "CONTRACT_VERSION",
+    "GENOME_TRAITS",
+    "REQUEST_TRAITS",
     "AdapterError",
     "CanonicalGenome",
     "GenomeError",
+    "IdentityMutationError",
+    "IdentityNotFound",
+    "IdentitySnapshot",
+    "IdentityStore",
     "LoraBinding",
     "ModelInput",
     "RenderAdapter",
     "RenderRequest",
+    "ResolvedRender",
     "Tier",
+    "UnsupportedTrait",
+    "UnsupportedTraitError",
     "compute_manifest_hash",
     "load_genome",
 ]

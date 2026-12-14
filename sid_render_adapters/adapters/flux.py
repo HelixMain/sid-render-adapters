@@ -36,6 +36,39 @@ DEFAULT_NEGATIVE_ANCHORS = (
 _HAIR_SUFFIX = " hair"
 _BODY_LABEL = "build"
 
+# Canonical traits this adapter honours. Everything else a genome carries is
+# reported in ModelInput.unsupported — never dropped silently (§4/§8).
+SUPPORTED_TRAITS = frozenset(
+    {
+        "age",
+        "canonical_parameters",
+        "face",
+        "hair",
+        "skin",
+        "body",
+        "seed",
+        "reference_images",
+        "camera_angles",
+        "pose_references",
+        "depth_map",
+        "lora",
+        "num_frames",
+    }
+)
+
+# Declared, human-readable reasons for the traits FLUX cannot honour.
+UNSUPPORTED_REASONS = {
+    "clothing": "image prompt lane has no wardrobe mapping yet",
+    "accessories": "image prompt lane has no accessory mapping yet",
+    "expressions": "single-frame image lane has no expression mapping",
+    "motion": "still-image renderer: no motion, gait or gesture channel",
+    "voice": "still-image renderer: voice is bound elsewhere (voice DNA)",
+    "geometry": "2D still-image lane does not consume 3D geometry",
+    "textures": "2D still-image lane does not consume texture assets",
+    "rig": "2D still-image lane does not consume a rig",
+    "verification_thresholds": "QC thresholds are not a render input",
+}
+
 
 class FLUXAdapter(RenderAdapter):
     """Translate a canonical genome into a FLUX model input."""
@@ -43,11 +76,14 @@ class FLUXAdapter(RenderAdapter):
     name = "flux"
     version = FLUX_ADAPTER_VERSION
     supported_tiers = frozenset({Tier.A, Tier.B})
+    supported_traits = SUPPORTED_TRAITS
+    unsupported_reasons = UNSUPPORTED_REASONS
 
     def build_input(
         self, genome: CanonicalGenome, request: RenderRequest
     ) -> ModelInput:
         self._check(genome, request)
+        unsupported = self.report(genome, request)
 
         seed = request.seed if request.seed is not None else _derived_seed(genome)
         prompt = self._build_prompt(genome, request)
@@ -83,6 +119,7 @@ class FLUXAdapter(RenderAdapter):
             conditioning=conditioning,
             lora=request.lora,
             genome_hash=genome.genome_hash,
+            unsupported=unsupported,
         )
 
     def _build_prompt(self, genome: CanonicalGenome, request: RenderRequest) -> str:

@@ -1,0 +1,149 @@
+"""Z-Image adapter — Tier A draft lane (cheap previews before a final render).
+
+Purpose: produce a fast, low-cost draft of the same canonical genome so a
+human can approve composition before a paid final render. It is a
+translation layer, never an identity owner: the genome hash is embedded in
+the output, and the identity itself is untouched.
+
+Deliberately narrow (and honest about it):
+
+- no LoRA (Tier A only): a draft must not create or consume a character
+  LoRA, because that is where premium identity lives (§13 Tier B);
+- no reference-image, pose or depth conditioning: drafts are text-only, so
+  those request features are *reported* as unsupported, never ignored;
+- no weights are fetched, loaded or bundled here — licensing of any Z-Image
+  weights is tracked outside this file (open decision 8, untouched).
+
+The adapter produces the model input specification only (genome in, model
+input out), like every other adapter behind :class:`RenderAdapter`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from typing import Any
+
+from ..contract import (
+    ModelInput,
+    RenderAdapter,
+    RenderRequest,
+    Tier,
+)
+from ..genome import CanonicalGenome
+
+ZIMAGE_ADAPTER_VERSION = "0.1.0a1"
+
+DEFAULT_NEGATIVE_ANCHORS = (
+    "deformed hands",
+    "extra fingers",
+    "low quality",
+    "blurry",
+    "watermark",
+)
+
+SUPPORTED_TRAITS = frozenset(
+    {
+        "age",
+        "canonical_parameters",
+        "face",
+        "hair",
+        "skin",
+        "body",
+        "seed",
+        "num_frames",
+    }
+)
+
+UNSUPPORTED_REASONS = {
+    "reference_images": "draft lane is text-only: no reference conditioning",
+    "camera_angles": "draft lane renders a single default view",
+    "pose_references": "draft lane is text-only: no pose conditioning",
+    "depth_map": "draft lane is text-only: no depth conditioning",
+    "lora": "draft lane is Tier A by design: no character LoRA",
+    "clothing": "draft prompt lane has no wardrobe mapping yet",
+    "accessories": "draft prompt lane has no accessory mapping yet",
+    "expressions": "draft lane renders a neutral expression only",
+    "motion": "still-image draft: no motion, gait or gesture channel",
+    "voice": "still-image draft: voice is bound elsewhere (voice DNA)",
+    "geometry": "2D draft lane does not consume 3D geometry",
+    "textures": "2D draft lane does not consume texture assets",
+    "rig": "2D draft lane does not consume a rig",
+    "verification_thresholds": "QC thresholds are not a render input",
+}
+
+
+class ZImageAdapter(RenderAdapter):
+    """Translate a canonical genome into a Z-Image draft model input."""
+
+    name = "zimage"
+    version = ZIMAGE_ADAPTER_VERSION
+    supported_tiers = frozenset({Tier.A})
+    supported_traits = SUPPORTED_TRAITS
+    unsupported_reasons = UNSUPPORTED_REASONS
+
+    def build_input(
+        self, genome: CanonicalGenome, request: RenderRequest
+    ) -> ModelInput:
+        self._check(genome, request)
+        unsupported = self.report(genome, request)
+
+        seed = request.seed if request.seed is not None else _derived_seed(genome)
+
+        return ModelInput(
+            renderer=self.name,
+            adapter_version=self.version,
+            tier=request.tier,
+            prompt=self._build_prompt(genome),
+            negative_anchors=DEFAULT_NEGATIVE_ANCHORS,
+            seed=seed,
+            reference_images=(),  # text-only lane; reported above when asked
+            camera_angles=(),
+            pose_references=(),
+            depth_map=None,
+            face_conditioning={"source": "prompt_only", "references": []},
+            conditioning={
+                "method": "text_only_draft",
+                "num_frames": request.num_frames,
+            },
+            lora=None,
+            genome_hash=genome.genome_hash,
+            unsupported=unsupported,
+        )
+
+    def _build_prompt(self, genome: CanonicalGenome) -> str:
+        parts: list[str] = []
+        age = genome.age
+        subject = f"{age}-year-old person" if age is not None else "person"
+        parts.append(f"draft portrait of a {subject}")
+
+        for block, suffix in (
+            ("face", ""),
+            ("hair", " hair"),
+            ("skin", " skin"),
+            ("body", " build"),
+        ):
+            fragment = genome.describe(block)
+            if fragment:
+                parts.append(f"{fragment}{suffix}")
+
+        extras = genome.describe("canonical_parameters")
+        if extras:
+            parts.append(extras)
+
+        return ", ".join(parts)
+
+
+def _derived_seed(genome: CanonicalGenome) -> int:
+    """Deterministic fallback seed bound to the genome hash (§13 seeds)."""
+    digest = hashlib.sha256(genome.genome_hash.encode("ascii")).hexdigest()
+    return int(digest[:8], 16) % (2**31)
+
+
+def build_zimage_input(
+    genome_data: dict[str, Any], request: RenderRequest | None = None
+) -> ModelInput:
+    """Convenience entry point: raw genome dict -> Z-Image draft model input."""
+    from ..genome import load_genome
+
+    genome = load_genome(genome_data)
+    return ZImageAdapter().build_input(genome, request or RenderRequest())

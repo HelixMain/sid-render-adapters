@@ -14,6 +14,13 @@ Two tiers (§13):
   character assets.
 - Tier B — premium identity: a character-specific LoRA, versioned and
   hash-bound to the character manifest.
+
+No silent drops (§4/§8 of the master checklist): an adapter declares the
+canonical traits it can honour in ``supported_traits``. Anything present
+in the genome or the request that is not in that set is returned in
+``ModelInput.unsupported`` with a reason — never quietly ignored. Callers
+that cannot accept a partial render set ``RenderRequest(strict=True)``
+and get a :class:`UnsupportedTraitError` instead.
 """
 
 from __future__ import annotations
@@ -24,6 +31,13 @@ from enum import Enum
 from typing import Any, Mapping
 
 from .genome import CONTRACT_VERSION, CanonicalGenome
+from .traits import (
+    GENOME_TRAITS,
+    REQUEST_TRAITS,
+    UnsupportedTrait,
+    UnsupportedTraitError,
+    describe_present,
+)
 
 
 class Tier(str, Enum):
@@ -68,6 +82,9 @@ class RenderRequest:
     depth_map: str | None = None
     num_frames: int = 1
     lora: LoraBinding | None = None
+    # Opt in to fail-closed translation: raise when a requested trait is not
+    # supported, instead of returning the input plus an unsupported report.
+    strict: bool = False
 
     def validate(self) -> None:
         if self.num_frames < 1:
@@ -98,6 +115,8 @@ class ModelInput:
     conditioning: Mapping[str, Any]
     lora: LoraBinding | None
     genome_hash: str
+    # Every canonical trait this renderer could not honour, with a reason.
+    unsupported: tuple[UnsupportedTrait, ...] = ()
     contract_version: str = CONTRACT_VERSION
 
     def to_dict(self) -> dict[str, Any]:
@@ -106,7 +125,13 @@ class ModelInput:
 
         out = asdict(self)
         out["tier"] = self.tier.value
+        out["unsupported"] = [trait.to_dict() for trait in self.unsupported]
         return out
+
+    @property
+    def fully_supported(self) -> bool:
+        """True only when nothing present was reported unsupported."""
+        return not self.unsupported
 
 
 class RenderAdapter(ABC):
@@ -115,6 +140,10 @@ class RenderAdapter(ABC):
     name: str
     version: str
     supported_tiers: frozenset[Tier]
+    # Canonical traits (see `traits.CANONICAL_TRAITS`) this renderer honours.
+    supported_traits: frozenset[str] = frozenset()
+    # Why a trait is not supported; missing entries get a generic reason.
+    unsupported_reasons: Mapping[str, str] = {}
 
     @abstractmethod
     def build_input(
@@ -139,3 +168,70 @@ class RenderAdapter(ABC):
                     f"lora.manifest_hash={request.lora.manifest_hash[:16]}... "
                     f"!= genome.manifest_hash={manifest_hash[:16]}..."
                 )
+
+    # ---- unsupported-trait reporting (§4/§8) -------------------------
+
+    def unsupported_reason(self, trait: str) -> str:
+        return self.unsupported_reasons.get(
+            trait, f"{self.name} has no mapping for '{trait}'"
+        )
+
+    def present_traits(
+        self, genome: CanonicalGenome, request: RenderRequest
+    ) -> tuple[UnsupportedTrait, ...]:
+        """Canonical traits present in this genome/request that this
+        renderer declares it cannot honour."""
+        found: list[UnsupportedTrait] = []
+        raw = genome.raw
+
+        for trait in GENOME_TRAITS:
+            if trait in self.supported_traits:
+                continue
+            value = raw.get(trait)
+            if value is None or (isinstance(value, (dict, list, tuple)) and not value):
+                continue
+            found.append(
+                UnsupportedTrait(
+                    name=trait,
+                    source="genome",
+                    present=describe_present(value),
+                    reason=self.unsupported_reason(trait),
+                )
+            )
+
+        requested = {
+            "seed": request.seed is not None,
+            "reference_images": bool(request.reference_images),
+            "camera_angles": bool(request.camera_angles),
+            "pose_references": bool(request.pose_references),
+            "depth_map": request.depth_map is not None,
+            "lora": request.lora is not None,
+            "num_frames": request.num_frames != 1,
+        }
+        for trait in REQUEST_TRAITS:
+            if trait in self.supported_traits or not requested.get(trait, False):
+                continue
+            found.append(
+                UnsupportedTrait(
+                    name=trait,
+                    source="request",
+                    present="requested for this render",
+                    reason=self.unsupported_reason(trait),
+                )
+            )
+
+        return tuple(found)
+
+    def report(
+        self, genome: CanonicalGenome, request: RenderRequest
+    ) -> tuple[UnsupportedTrait, ...]:
+        """The report every adapter embeds in its ``ModelInput``.
+
+        Raises :class:`UnsupportedTraitError` in strict mode; otherwise the
+        caller receives the translated input *and* the report, so nothing is
+        lost silently.
+        """
+        traits = self.present_traits(genome, request)
+        if request.strict and traits:
+            raise UnsupportedTraitError(self.name, traits)
+        return traits
