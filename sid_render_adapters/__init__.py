@@ -25,6 +25,12 @@ from .genome import (
     compute_manifest_hash,
     load_genome,
 )
+from .capabilities import (
+    MATRIX_SCHEMA,
+    adapter_support,
+    render_matrix_json,
+    support_matrix,
+)
 from .identity_store import (
     IdentityMutationError,
     IdentityNotFound,
@@ -56,6 +62,7 @@ __all__ = [
     "IdentitySnapshot",
     "IdentityStore",
     "LoraBinding",
+    "MATRIX_SCHEMA",
     "ModelInput",
     "RenderAdapter",
     "RenderRequest",
@@ -63,6 +70,9 @@ __all__ = [
     "Tier",
     "UnsupportedTrait",
     "UnsupportedTraitError",
+    "adapter_support",
     "compute_manifest_hash",
+    "render_matrix_json",
+    "support_matrix",
     "load_genome",
 ]

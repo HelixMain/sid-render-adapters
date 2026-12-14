@@ -1,0 +1,195 @@
+{
+  "adapters": [
+    {
+      "adapter": "flux",
+      "adapter_version": "0.1.0a1",
+      "supported": [
+        "age",
+        "canonical_parameters",
+        "face",
+        "hair",
+        "skin",
+        "body",
+        "seed",
+        "reference_images",
+        "camera_angles",
+        "pose_references",
+        "depth_map",
+        "lora",
+        "num_frames"
+      ],
+      "supported_count": 13,
+      "tiers": [
+        "A",
+        "B"
+      ],
+      "unsupported": [
+        {
+          "reason": "image prompt lane has no wardrobe mapping yet",
+          "trait": "clothing"
+        },
+        {
+          "reason": "image prompt lane has no accessory mapping yet",
+          "trait": "accessories"
+        },
+        {
+          "reason": "single-frame image lane has no expression mapping",
+          "trait": "expressions"
+        },
+        {
+          "reason": "still-image renderer: no motion, gait or gesture channel",
+          "trait": "motion"
+        },
+        {
+          "reason": "still-image renderer: voice is bound elsewhere (voice DNA)",
+          "trait": "voice"
+        },
+        {
+          "reason": "2D still-image lane does not consume 3D geometry",
+          "trait": "geometry"
+        },
+        {
+          "reason": "2D still-image lane does not consume texture assets",
+          "trait": "textures"
+        },
+        {
+          "reason": "2D still-image lane does not consume a rig",
+          "trait": "rig"
+        },
+        {
+          "reason": "QC thresholds are not a render input",
+          "trait": "verification_thresholds"
+        }
+      ]
+    },
+    {
+      "adapter": "zimage",
+      "adapter_version": "0.1.0a1",
+      "supported": [
+        "age",
+        "canonical_parameters",
+        "face",
+        "hair",
+        "skin",
+        "body",
+        "seed",
+        "num_frames"
+      ],
+      "supported_count": 8,
+      "tiers": [
+        "A"
+      ],
+      "unsupported": [
+        {
+          "reason": "draft prompt lane has no wardrobe mapping yet",
+          "trait": "clothing"
+        },
+        {
+          "reason": "draft prompt lane has no accessory mapping yet",
+          "trait": "accessories"
+        },
+        {
+          "reason": "draft lane renders a neutral expression only",
+          "trait": "expressions"
+        },
+        {
+          "reason": "still-image draft: no motion, gait or gesture channel",
+          "trait": "motion"
+        },
+        {
+          "reason": "still-image draft: voice is bound elsewhere (voice DNA)",
+          "trait": "voice"
+        },
+        {
+          "reason": "2D draft lane does not consume 3D geometry",
+          "trait": "geometry"
+        },
+        {
+          "reason": "2D draft lane does not consume texture assets",
+          "trait": "textures"
+        },
+        {
+          "reason": "2D draft lane does not consume a rig",
+          "trait": "rig"
+        },
+        {
+          "reason": "QC thresholds are not a render input",
+          "trait": "verification_thresholds"
+        },
+        {
+          "reason": "draft lane is text-only: no reference conditioning",
+          "trait": "reference_images"
+        },
+        {
+          "reason": "draft lane renders a single default view",
+          "trait": "camera_angles"
+        },
+        {
+          "reason": "draft lane is text-only: no pose conditioning",
+          "trait": "pose_references"
+        },
+        {
+          "reason": "draft lane is text-only: no depth conditioning",
+          "trait": "depth_map"
+        },
+        {
+          "reason": "draft lane is Tier A by design: no character LoRA",
+          "trait": "lora"
+        }
+      ]
+    }
+  ],
+  "canonical_traits": {
+    "all": [
+      "age",
+      "canonical_parameters",
+      "face",
+      "hair",
+      "skin",
+      "body",
+      "clothing",
+      "accessories",
+      "expressions",
+      "motion",
+      "voice",
+      "geometry",
+      "textures",
+      "rig",
+      "verification_thresholds",
+      "seed",
+      "reference_images",
+      "camera_angles",
+      "pose_references",
+      "depth_map",
+      "lora",
+      "num_frames"
+    ],
+    "genome": [
+      "age",
+      "canonical_parameters",
+      "face",
+      "hair",
+      "skin",
+      "body",
+      "clothing",
+      "accessories",
+      "expressions",
+      "motion",
+      "voice",
+      "geometry",
+      "textures",
+      "rig",
+      "verification_thresholds"
+    ],
+    "request": [
+      "seed",
+      "reference_images",
+      "camera_angles",
+      "pose_references",
+      "depth_map",
+      "lora",
+      "num_frames"
+    ]
+  },
+  "schema": "sid-render-adapters/support-matrix/1"
+}

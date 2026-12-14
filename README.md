@@ -24,6 +24,23 @@ approves a push; no repository exists under `cryptonomicsed-byte` yet.
   - **Tier B** — character-specific LoRA, versioned and hash-bound to the
     character manifest (`manifest_hash` checked against the genome).
 
+## Provider independence and unsupported traits
+
+- `sid_render_adapters.identity_store.IdentityStore` — the one canonical
+  genome lives in the store; every adapter resolves it from a private
+  copy. If an adapter mutates the identity document it is caught
+  (`IdentityMutationError`) and the stored identity is restored, so the
+  same SID keeps the same `manifest_hash`/`genome_hash` through any
+  renderer.
+- Every adapter declares `supported_traits`; anything present that it
+  cannot honour is returned in `ModelInput.unsupported` with a reason
+  (never dropped silently). `RenderRequest(strict=True)` fails closed
+  instead.
+- `sid_render_adapters.capabilities` generates the per-renderer support
+  matrix in [docs/support-matrix.json](docs/support-matrix.json) from the
+  adapters themselves:
+  `python -m sid_render_adapters.capabilities --check docs/support-matrix.json`.
+
 The genome consumption contract is **settled as v1**:
 `manifest_hash` is the field name, computed as SHA-256 over the canonical
 genome manifest (canonical JSON, `manifest_hash` itself excluded) — see
