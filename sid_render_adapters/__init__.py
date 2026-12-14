@@ -29,7 +29,16 @@ from .capabilities import (
     MATRIX_SCHEMA,
     adapter_support,
     render_matrix_json,
+    report_line,
+    report_lines,
     support_matrix,
+)
+from .consistency import (
+    DECISION_8_REASON,
+    ConsistencyReport,
+    PixelStage,
+    RouteGate,
+    evaluate_consistency,
 )
 from .identity_store import (
     IdentityMutationError,
@@ -60,9 +69,13 @@ __all__ = [
     "IdentityMutationError",
     "IdentityNotFound",
     "IdentitySnapshot",
+    "ConsistencyReport",
+    "DECISION_8_REASON",
     "IdentityStore",
     "LoraBinding",
     "MATRIX_SCHEMA",
+    "PixelStage",
+    "RouteGate",
     "ModelInput",
     "RenderAdapter",
     "RenderRequest",
@@ -72,7 +85,10 @@ __all__ = [
     "UnsupportedTraitError",
     "adapter_support",
     "compute_manifest_hash",
+    "evaluate_consistency",
     "render_matrix_json",
+    "report_line",
+    "report_lines",
     "support_matrix",
     "load_genome",
 ]
