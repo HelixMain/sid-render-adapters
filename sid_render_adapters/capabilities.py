@@ -26,6 +26,12 @@ from typing import Any
 
 from .adapters import ADAPTERS
 from .contract import ModelInput, RenderAdapter
+from .parameters import (
+    CANONICAL_PARAMETER_IDS,
+    PARAMETER_GROUPS,
+    parameters_in_group,
+    support_numbers,
+)
 from .traits import CANONICAL_TRAITS, GENOME_TRAITS, REQUEST_TRAITS
 
 MATRIX_SCHEMA = "sid-render-adapters/support-matrix/1"
@@ -47,6 +53,15 @@ def adapter_support(adapter: RenderAdapter) -> dict[str, Any]:
         raise ValueError(
             f"{adapter.name} declares traits outside the canonical set: {undeclared}"
         )
+    undeclared_parameters = sorted(
+        set(getattr(adapter, "supported_parameters", frozenset()))
+        - set(CANONICAL_PARAMETER_IDS)
+    )
+    if undeclared_parameters:
+        raise ValueError(
+            f"{adapter.name} declares parameters outside the canonical set: "
+            f"{undeclared_parameters}"
+        )
     return {
         "adapter": adapter.name,
         "adapter_version": adapter.version,
@@ -54,6 +69,20 @@ def adapter_support(adapter: RenderAdapter) -> dict[str, Any]:
         "supported_count": len(supported),
         "supported": supported,
         "unsupported": unsupported,
+        "parameters": {
+            "supported": len(
+                set(getattr(adapter, "supported_parameters", frozenset()))
+                & set(CANONICAL_PARAMETER_IDS)
+            ),
+            "total": len(CANONICAL_PARAMETER_IDS),
+            "groups": {
+                group: sorted(
+                    set(getattr(adapter, "supported_parameters", frozenset()))
+                    & set(parameters_in_group(group))
+                )
+                for group in PARAMETER_GROUPS
+            },
+        },
     }
 
 
@@ -65,6 +94,13 @@ def support_matrix() -> dict[str, Any]:
             "genome": list(GENOME_TRAITS),
             "request": list(REQUEST_TRAITS),
             "all": list(CANONICAL_TRAITS),
+        },
+        "parameters": {
+            "canonical": list(CANONICAL_PARAMETER_IDS),
+            "groups": {
+                group: list(parameters_in_group(group)) for group in PARAMETER_GROUPS
+            },
+            "support": support_numbers(ADAPTERS),
         },
         "adapters": [adapter_support(adapter) for _, adapter in sorted(ADAPTERS.items())],
     }
@@ -86,16 +122,20 @@ def report_line(model_input: ModelInput) -> str:
     supported = len(adapter.supported_traits) if adapter else 0
     total = len(CANONICAL_TRAITS)
     refused = model_input.unsupported
-    if not refused:
-        return (
-            f"{model_input.renderer}: honoured {supported}/{total} canonical traits; "
-            f"refused none (genome {model_input.genome_hash[:12]}...)"
-        )
-    parts = ", ".join(f"{t.name} [{t.reason}]" for t in refused)
-    return (
-        f"{model_input.renderer}: honoured {supported}/{total} canonical traits; "
-        f"refused {len(refused)}: {parts} (genome {model_input.genome_hash[:12]}...)"
+    report = model_input.parameter_report or {}
+    params = (
+        f"{report.get('honoured', 0)}/{report.get('present', 0)} present"
+        if report
+        else "not reported"
     )
+    head = (
+        f"{model_input.renderer}: honoured {supported}/{total} canonical traits, "
+        f"parameters {params}"
+    )
+    if not refused:
+        return f"{head}; refused none (genome {model_input.genome_hash[:12]}...)"
+    parts = ", ".join(f"{t.name} [{t.reason}]" for t in refused)
+    return f"{head}; refused {len(refused)}: {parts} (genome {model_input.genome_hash[:12]}...)"
 
 
 def report_lines(model_inputs: list[ModelInput]) -> list[str]:

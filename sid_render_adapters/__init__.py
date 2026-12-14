@@ -47,6 +47,15 @@ from .identity_store import (
     IdentityStore,
     ResolvedRender,
 )
+from .parameters import (
+    CANONICAL_PARAMETER_IDS,
+    PARAMETER_GROUPS,
+    PARAMETER_PATHS,
+    coverage_line,
+    parameter_coverage,
+    parameters_in_group,
+    present_parameters,
+)
 from .traits import (
     CANONICAL_TRAITS,
     GENOME_TRAITS,
@@ -59,7 +68,10 @@ __version__ = "0.1.0a1"
 
 __all__ = [
     "AGE_FLOOR",
+    "CANONICAL_PARAMETER_IDS",
     "CANONICAL_TRAITS",
+    "PARAMETER_GROUPS",
+    "PARAMETER_PATHS",
     "CONTRACT_VERSION",
     "GENOME_TRAITS",
     "REQUEST_TRAITS",
@@ -85,7 +97,11 @@ __all__ = [
     "UnsupportedTraitError",
     "adapter_support",
     "compute_manifest_hash",
+    "coverage_line",
     "evaluate_consistency",
+    "parameter_coverage",
+    "parameters_in_group",
+    "present_parameters",
     "render_matrix_json",
     "report_line",
     "report_lines",

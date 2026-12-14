@@ -40,7 +40,7 @@ class UnsupportedReportLineTests(unittest.TestCase):
         line, out = self.line_for("flux")
         self.assertEqual(
             line,
-            "flux: honoured 13/22 canonical traits; refused 2: "
+            "flux: honoured 13/22 canonical traits, parameters 5/7 present; refused 2: "
             "clothing [image prompt lane has no wardrobe mapping yet], "
             "voice [still-image renderer: voice is bound elsewhere (voice DNA)] "
             f"(genome {self.prefix}...)",
@@ -53,7 +53,7 @@ class UnsupportedReportLineTests(unittest.TestCase):
         line, out = self.line_for("zimage")
         self.assertEqual(
             line,
-            "zimage: honoured 8/22 canonical traits; refused 2: "
+            "zimage: honoured 8/22 canonical traits, parameters 5/7 present; refused 2: "
             "clothing [draft prompt lane has no wardrobe mapping yet], "
             "voice [still-image draft: voice is bound elsewhere (voice DNA)] "
             f"(genome {self.prefix}...)",

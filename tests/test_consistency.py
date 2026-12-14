@@ -94,6 +94,11 @@ class ConsistencyGateTests(unittest.TestCase):
                 self.assertEqual(route.traits_refused, 2)
                 self.assertEqual(route.coverage, 1.0)
                 self.assertEqual(route.genome_hash, report.genome_hash)
+                # §4 parameter numbers: present 7, honoured 5, refused 2
+                self.assertEqual(route.parameters_present, 7)
+                self.assertEqual(route.parameters_honoured, 5)
+                self.assertEqual(route.parameters_refused, 2)
+                self.assertAlmostEqual(route.parameter_coverage, 5 / 7)
 
         self.assertIn("clothing", by_name["flux"].report_line)
         self.assertIn("voice", by_name["zimage"].report_line)
@@ -175,6 +180,7 @@ class ConsistencyGateTests(unittest.TestCase):
     def test_text_report_carries_numbers_and_the_verdict(self):
         text = render_text(evaluate_consistency(GENOME, ["flux", "zimage"]))
         self.assertIn("traits present 7, honoured 5, refused 2, coverage 100%", text)
+        self.assertIn("parameters present 7, honoured 5, refused 2", text)
         self.assertIn("pixel identity stage: BLOCKED", text)
         self.assertIn("VERDICT: PASS", text)
 

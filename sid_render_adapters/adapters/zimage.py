@@ -54,6 +54,26 @@ SUPPORTED_TRAITS = frozenset(
     }
 )
 
+SUPPORTED_PARAMETERS = frozenset(
+    {
+        # Appearance parameters that reach this adapter's prompt: age and the
+        # flattened face/hair/skin/body blocks. Clothing and accessories are
+        # separate sections and are reported instead.
+        "appearance.age",
+        "appearance.height_cm",
+        "appearance.build",
+        "appearance.face_shape",
+        "appearance.eye_color",
+        "appearance.eye_spacing",
+        "appearance.nose",
+        "appearance.skin_tone",
+        "appearance.skin_markings",
+        "appearance.hair_color",
+        "appearance.hair_style",
+        "appearance.hair_length",
+    }
+)
+
 UNSUPPORTED_REASONS = {
     "reference_images": "draft lane is text-only: no reference conditioning",
     "camera_angles": "draft lane renders a single default view",
@@ -79,6 +99,7 @@ class ZImageAdapter(RenderAdapter):
     version = ZIMAGE_ADAPTER_VERSION
     supported_tiers = frozenset({Tier.A})
     supported_traits = SUPPORTED_TRAITS
+    supported_parameters = SUPPORTED_PARAMETERS
     unsupported_reasons = UNSUPPORTED_REASONS
 
     def build_input(
@@ -86,6 +107,7 @@ class ZImageAdapter(RenderAdapter):
     ) -> ModelInput:
         self._check(genome, request)
         unsupported = self.report(genome, request)
+        parameter_report = self.parameter_report(genome)
 
         seed = request.seed if request.seed is not None else _derived_seed(genome)
 
@@ -108,6 +130,7 @@ class ZImageAdapter(RenderAdapter):
             lora=None,
             genome_hash=genome.genome_hash,
             unsupported=unsupported,
+            parameter_report=parameter_report,
         )
 
     def _build_prompt(self, genome: CanonicalGenome) -> str:

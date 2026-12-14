@@ -31,6 +31,7 @@ from enum import Enum
 from typing import Any, Mapping
 
 from .genome import CONTRACT_VERSION, CanonicalGenome
+from .parameters import CANONICAL_PARAMETER_IDS, parameter_coverage
 from .traits import (
     GENOME_TRAITS,
     REQUEST_TRAITS,
@@ -117,6 +118,8 @@ class ModelInput:
     genome_hash: str
     # Every canonical trait this renderer could not honour, with a reason.
     unsupported: tuple[UnsupportedTrait, ...] = ()
+    # Parameter-level coverage numbers (appearance/personality/voice/animation).
+    parameter_report: Mapping[str, Any] = field(default_factory=dict)
     contract_version: str = CONTRACT_VERSION
 
     def to_dict(self) -> dict[str, Any]:
@@ -144,6 +147,9 @@ class RenderAdapter(ABC):
     supported_traits: frozenset[str] = frozenset()
     # Why a trait is not supported; missing entries get a generic reason.
     unsupported_reasons: Mapping[str, str] = {}
+    # Canonical parameter ids (see `parameters.CANONICAL_PARAMETER_IDS`) this
+    # renderer maps. Everything present and not declared here is reported.
+    supported_parameters: frozenset[str] = frozenset()
 
     @abstractmethod
     def build_input(
@@ -221,6 +227,16 @@ class RenderAdapter(ABC):
             )
 
         return tuple(found)
+
+    def parameter_report(self, genome: CanonicalGenome) -> dict[str, Any]:
+        """Coverage numbers for every canonical parameter present in this genome."""
+        undeclared = set(self.supported_parameters) - set(CANONICAL_PARAMETER_IDS)
+        if undeclared:
+            raise AdapterError(
+                f"{self.name} declares parameters outside the canonical set: "
+                f"{sorted(undeclared)}"
+            )
+        return parameter_coverage(set(self.supported_parameters), genome.raw)
 
     def report(
         self, genome: CanonicalGenome, request: RenderRequest

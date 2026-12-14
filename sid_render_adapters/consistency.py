@@ -65,6 +65,10 @@ class RouteGate:
     coverage: float
     report_line: str
     passes: bool
+    parameters_present: int = 0
+    parameters_honoured: int = 0
+    parameters_refused: int = 0
+    parameter_coverage: float | None = None
     failures: tuple[str, ...] = field(default_factory=tuple)
 
     def to_dict(self) -> dict[str, Any]:
@@ -81,6 +85,14 @@ class RouteGate:
                 "traits_honoured": self.traits_honoured,
                 "traits_refused": self.traits_refused,
                 "coverage": round(self.coverage, 4),
+                "parameters_present": self.parameters_present,
+                "parameters_honoured": self.parameters_honoured,
+                "parameters_refused": self.parameters_refused,
+                "parameter_coverage": (
+                    None
+                    if self.parameter_coverage is None
+                    else round(self.parameter_coverage, 4)
+                ),
             },
             "passes": self.passes,
             "failures": list(self.failures),
@@ -192,6 +204,19 @@ def gate_route(
     accounted = honoured | refused
     coverage = (len(accounted & present) / len(present)) if present else 1.0
 
+    # Parameter-level numbers (§4): every present canonical parameter must be
+    # honoured or refused; a gap is a failure, not a rounding detail.
+    param_report = model_input.parameter_report or {}
+    params_present = int(param_report.get("present", 0))
+    params_honoured = int(param_report.get("honoured", 0))
+    params_refused = int(param_report.get("refused", 0))
+    param_coverage = param_report.get("coverage")
+    if params_present and params_honoured + params_refused != params_present:
+        failures.append(
+            f"parameters present {params_present} but honoured+refused is "
+            f"{params_honoured + params_refused}"
+        )
+
     return RouteGate(
         adapter=adapter.name,
         adapter_version=adapter.version,
@@ -204,6 +229,10 @@ def gate_route(
         traits_honoured=len(honoured),
         traits_refused=len(refused),
         coverage=coverage,
+        parameters_present=params_present,
+        parameters_honoured=params_honoured,
+        parameters_refused=params_refused,
+        parameter_coverage=param_coverage,
         report_line=report_line(model_input),
         passes=not failures,
         failures=tuple(failures),
@@ -314,6 +343,10 @@ def render_text(report: ConsistencyReport) -> str:
             f"          traits present {route.traits_present}, honoured "
             f"{route.traits_honoured}, refused {route.traits_refused}, coverage "
             f"{route.coverage:.0%}"
+        )
+        lines.append(
+            f"          parameters present {route.parameters_present}, honoured "
+            f"{route.parameters_honoured}, refused {route.parameters_refused}"
         )
         lines.append(f"          {route.report_line}")
         for failure in route.failures:

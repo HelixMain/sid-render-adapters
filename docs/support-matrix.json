@@ -3,6 +3,29 @@
     {
       "adapter": "flux",
       "adapter_version": "0.1.0a1",
+      "parameters": {
+        "groups": {
+          "animation": [],
+          "appearance": [
+            "appearance.age",
+            "appearance.build",
+            "appearance.eye_color",
+            "appearance.eye_spacing",
+            "appearance.face_shape",
+            "appearance.hair_color",
+            "appearance.hair_length",
+            "appearance.hair_style",
+            "appearance.height_cm",
+            "appearance.nose",
+            "appearance.skin_markings",
+            "appearance.skin_tone"
+          ],
+          "personality": [],
+          "voice": []
+        },
+        "supported": 12,
+        "total": 28
+      },
       "supported": [
         "age",
         "canonical_parameters",
@@ -65,6 +88,29 @@
     {
       "adapter": "zimage",
       "adapter_version": "0.1.0a1",
+      "parameters": {
+        "groups": {
+          "animation": [],
+          "appearance": [
+            "appearance.age",
+            "appearance.build",
+            "appearance.eye_color",
+            "appearance.eye_spacing",
+            "appearance.face_shape",
+            "appearance.hair_color",
+            "appearance.hair_length",
+            "appearance.hair_style",
+            "appearance.height_cm",
+            "appearance.nose",
+            "appearance.skin_markings",
+            "appearance.skin_tone"
+          ],
+          "personality": [],
+          "voice": []
+        },
+        "supported": 12,
+        "total": 28
+      },
       "supported": [
         "age",
         "canonical_parameters",
@@ -190,6 +236,123 @@
       "lora",
       "num_frames"
     ]
+  },
+  "parameters": {
+    "canonical": [
+      "appearance.age",
+      "appearance.height_cm",
+      "appearance.build",
+      "appearance.face_shape",
+      "appearance.eye_color",
+      "appearance.eye_spacing",
+      "appearance.nose",
+      "appearance.skin_tone",
+      "appearance.skin_markings",
+      "appearance.hair_color",
+      "appearance.hair_style",
+      "appearance.hair_length",
+      "appearance.clothing",
+      "appearance.accessories",
+      "personality.temperament",
+      "personality.energy",
+      "personality.humour",
+      "personality.formality",
+      "voice.profile_ref",
+      "voice.pitch",
+      "voice.rate",
+      "voice.accent",
+      "animation.posture",
+      "animation.gait",
+      "animation.gesture_set",
+      "animation.idle_motion",
+      "animation.expression_range",
+      "animation.blink_rate"
+    ],
+    "groups": {
+      "animation": [
+        "animation.posture",
+        "animation.gait",
+        "animation.gesture_set",
+        "animation.idle_motion",
+        "animation.expression_range",
+        "animation.blink_rate"
+      ],
+      "appearance": [
+        "appearance.age",
+        "appearance.height_cm",
+        "appearance.build",
+        "appearance.face_shape",
+        "appearance.eye_color",
+        "appearance.eye_spacing",
+        "appearance.nose",
+        "appearance.skin_tone",
+        "appearance.skin_markings",
+        "appearance.hair_color",
+        "appearance.hair_style",
+        "appearance.hair_length",
+        "appearance.clothing",
+        "appearance.accessories"
+      ],
+      "personality": [
+        "personality.temperament",
+        "personality.energy",
+        "personality.humour",
+        "personality.formality"
+      ],
+      "voice": [
+        "voice.profile_ref",
+        "voice.pitch",
+        "voice.rate",
+        "voice.accent"
+      ]
+    },
+    "support": {
+      "canonical_total": 28,
+      "flux": {
+        "groups": {
+          "animation": {
+            "supported": 0,
+            "total": 6
+          },
+          "appearance": {
+            "supported": 12,
+            "total": 14
+          },
+          "personality": {
+            "supported": 0,
+            "total": 4
+          },
+          "voice": {
+            "supported": 0,
+            "total": 4
+          }
+        },
+        "supported": 12,
+        "total": 28
+      },
+      "zimage": {
+        "groups": {
+          "animation": {
+            "supported": 0,
+            "total": 6
+          },
+          "appearance": {
+            "supported": 12,
+            "total": 14
+          },
+          "personality": {
+            "supported": 0,
+            "total": 4
+          },
+          "voice": {
+            "supported": 0,
+            "total": 4
+          }
+        },
+        "supported": 12,
+        "total": 28
+      }
+    }
   },
   "schema": "sid-render-adapters/support-matrix/1"
 }
