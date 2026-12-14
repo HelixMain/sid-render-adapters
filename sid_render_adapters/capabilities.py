@@ -82,6 +82,17 @@ def adapter_support(adapter: RenderAdapter) -> dict[str, Any]:
                 )
                 for group in PARAMETER_GROUPS
             },
+            # Every unmapped canonical parameter, named with its reason, so a
+            # parameter added to the registry can never disappear from the
+            # matrix: it shows up here as refused.
+            "unsupported": [
+                {
+                    "parameter": pid,
+                    "reason": adapter.parameter_refusal_reason(pid),
+                }
+                for pid in CANONICAL_PARAMETER_IDS
+                if pid not in getattr(adapter, "supported_parameters", frozenset())
+            ],
         },
     }
 
@@ -136,6 +147,28 @@ def report_line(model_input: ModelInput) -> str:
         return f"{head}; refused none (genome {model_input.genome_hash[:12]}...)"
     parts = ", ".join(f"{t.name} [{t.reason}]" for t in refused)
     return f"{head}; refused {len(refused)}: {parts} (genome {model_input.genome_hash[:12]}...)"
+
+
+def parameter_line(model_input: ModelInput) -> str:
+    """Every canonical parameter refused by this render, by name and reason.
+
+    ``report_line`` stays compact (trait counts plus refused trait names); this
+    is the parameter-level companion, so a refusal can never be only a number.
+    """
+    report = model_input.parameter_report or {}
+    honoured = report.get("honoured", 0)
+    present = report.get("present", 0)
+    details = report.get("refused_details") or []
+    head = f"{model_input.renderer}: parameters {honoured}/{present} honoured, refused {len(details)}"
+    if not details:
+        return f"{head}: none"
+    parts = ", ".join(f"{d['parameter']} [{d['reason']}]" for d in details)
+    return f"{head}: {parts}"
+
+
+def parameter_lines(model_inputs: list[ModelInput]) -> list[str]:
+    """One parameter report line per render, in the order given."""
+    return [parameter_line(m) for m in model_inputs]
 
 
 def report_lines(model_inputs: list[ModelInput]) -> list[str]:

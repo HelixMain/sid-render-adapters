@@ -31,6 +31,7 @@ from enum import Enum
 from typing import Any, Mapping
 
 from .genome import CONTRACT_VERSION, CanonicalGenome
+from .mapping import DEFAULT_PARAMETER_REASONS
 from .parameters import CANONICAL_PARAMETER_IDS, parameter_coverage
 from .traits import (
     GENOME_TRAITS,
@@ -228,6 +229,24 @@ class RenderAdapter(ABC):
 
         return tuple(found)
 
+    def parameter_refusal_reason(self, parameter_id: str) -> str:
+        """Why this renderer refuses one canonical parameter (never blank)."""
+        return self.parameter_reasons.get(
+            parameter_id,
+            DEFAULT_PARAMETER_REASONS.get(
+                parameter_id,
+                f"{self.name} has no field mapping for '{parameter_id}'",
+            ),
+        )
+
+    def parameter_reason_map(self) -> dict[str, str]:
+        """Refusal reasons for every canonical parameter this renderer refuses."""
+        return {
+            pid: self.parameter_refusal_reason(pid)
+            for pid in CANONICAL_PARAMETER_IDS
+            if pid not in self.supported_parameters
+        }
+
     def parameter_report(self, genome: CanonicalGenome) -> dict[str, Any]:
         """Coverage numbers for every canonical parameter present in this genome."""
         undeclared = set(self.supported_parameters) - set(CANONICAL_PARAMETER_IDS)
@@ -236,7 +255,11 @@ class RenderAdapter(ABC):
                 f"{self.name} declares parameters outside the canonical set: "
                 f"{sorted(undeclared)}"
             )
-        return parameter_coverage(set(self.supported_parameters), genome.raw)
+        return parameter_coverage(
+            set(self.supported_parameters),
+            genome.raw,
+            self.parameter_reason_map(),
+        )
 
     def report(
         self, genome: CanonicalGenome, request: RenderRequest

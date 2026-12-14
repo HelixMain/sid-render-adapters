@@ -19,6 +19,7 @@ from ..contract import (
     Tier,
 )
 from ..genome import CanonicalGenome
+from ..mapping import personality_fragments
 
 FLUX_ADAPTER_VERSION = "0.1.0a1"
 
@@ -74,8 +75,25 @@ SUPPORTED_PARAMETERS = frozenset(
         "appearance.hair_color",
         "appearance.hair_style",
         "appearance.hair_length",
+        # Personality parameters with a real still-image field: energy reaches
+        # the presence/stance wording, formality the attire/bearing wording.
+        # Temperament (expression direction) and humour (behaviour over time)
+        # are refused by name, not dropped.
+        "personality.energy",
+        "personality.formality",
     }
 )
+
+# Refusals this adapter words more precisely than the shared defaults.
+PARAMETER_REASONS = {
+    "personality.temperament": (
+        "demeanour is an expression direction and this lane has no expression "
+        "mapping; the phrase is not rendered"
+    ),
+    "personality.humour": (
+        "humour is behaviour over time; a single frame has no channel for it"
+    ),
+}
 
 UNSUPPORTED_REASONS = {
     "clothing": "image prompt lane has no wardrobe mapping yet",
@@ -99,6 +117,7 @@ class FLUXAdapter(RenderAdapter):
     supported_traits = SUPPORTED_TRAITS
     supported_parameters = SUPPORTED_PARAMETERS
     unsupported_reasons = UNSUPPORTED_REASONS
+    parameter_reasons = PARAMETER_REASONS
 
     def build_input(
         self, genome: CanonicalGenome, request: RenderRequest
@@ -161,6 +180,9 @@ class FLUXAdapter(RenderAdapter):
             fragment = genome.describe(block)
             if fragment:
                 parts.append(f"{fragment}{suffix}")
+
+        # Personality parameters this lane maps, from the explicit field table.
+        parts.extend(personality_fragments(genome.raw, self.supported_parameters))
 
         if request.camera_angles:
             parts.append(f"camera angle: {', '.join(request.camera_angles)}")

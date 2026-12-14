@@ -22,7 +22,12 @@ from sid_render_adapters import (
     parameters_in_group,
 )
 from sid_render_adapters.adapters import ADAPTERS
-from sid_render_adapters.capabilities import adapter_support, report_line, support_matrix
+from sid_render_adapters.capabilities import (
+    adapter_support,
+    parameter_line,
+    report_line,
+    support_matrix,
+)
 from sid_render_adapters.parameters import (
     PARAMETER_PATHS,
     coverage_line,
@@ -73,15 +78,15 @@ class RegistryTests(unittest.TestCase):
         supported = ADAPTERS["flux"].supported_parameters
         report = parameter_coverage(set(supported), FULL_GENOME)
         self.assertEqual(report["present"], 28)
-        self.assertEqual(report["honoured"], 12)
-        self.assertEqual(report["refused"], 16)
-        self.assertAlmostEqual(report["coverage"], 12 / 28)
+        self.assertEqual(report["honoured"], 14)
+        self.assertEqual(report["refused"], 14)
+        self.assertAlmostEqual(report["coverage"], 14 / 28)
         self.assertEqual(
             sorted(report["honoured_ids"] + report["refused_ids"]),
             sorted(CANONICAL_PARAMETER_IDS),
         )
         self.assertEqual(report["groups"]["appearance"]["coverage"], 12 / 14)
-        self.assertEqual(report["groups"]["personality"]["coverage"], 0.0)
+        self.assertEqual(report["groups"]["personality"]["coverage"], 2 / 4)
         self.assertEqual(report["groups"]["voice"]["present"], 4)
         self.assertEqual(report["groups"]["animation"]["present"], 6)
 
@@ -120,8 +125,8 @@ class RegistryTests(unittest.TestCase):
         line = coverage_line("flux", ADAPTERS["flux"].supported_parameters, FULL_GENOME)
         self.assertEqual(
             line,
-            "flux: parameters 12/28 present honoured (declared 12/28 canonical; "
-            "appearance 12/14, personality 0/4, voice 0/4, animation 0/6)",
+            "flux: parameters 14/28 present honoured (declared 14/28 canonical; "
+            "appearance 12/14, personality 2/4, voice 0/4, animation 0/6)",
         )
 
     def test_support_numbers_are_per_adapter_and_group(self):
@@ -132,6 +137,10 @@ class RegistryTests(unittest.TestCase):
                 self.assertEqual(numbers[name]["total"], 28)
                 self.assertEqual(numbers[name]["groups"]["appearance"], {"supported": 12, "total": 14})
                 self.assertEqual(numbers[name]["groups"]["voice"], {"supported": 0, "total": 4})
+                self.assertEqual(
+                    numbers[name]["groups"]["personality"],
+                    {"supported": 2 if name == "flux" else 1, "total": 4},
+                )
 
 
 class MatrixCarriesParameterCoverageTests(unittest.TestCase):
@@ -149,8 +158,15 @@ class MatrixCarriesParameterCoverageTests(unittest.TestCase):
         for row in matrix["adapters"]:
             with self.subTest(adapter=row["adapter"]):
                 self.assertEqual(row["parameters"]["total"], 28)
-                self.assertEqual(row["parameters"]["supported"], 12)
+                expected = 14 if row["adapter"] == "flux" else 13
+                self.assertEqual(row["parameters"]["supported"], expected)
                 self.assertEqual(len(row["parameters"]["groups"]["appearance"]), 12)
+                self.assertEqual(
+                    row["parameters"]["groups"]["personality"],
+                    ["personality.energy", "personality.formality"]
+                    if row["adapter"] == "flux"
+                    else ["personality.formality"],
+                )
                 self.assertEqual(row["parameters"]["groups"]["voice"], [])
 
     def test_committed_matrix_matches_generated_parameters(self):
@@ -160,8 +176,198 @@ class MatrixCarriesParameterCoverageTests(unittest.TestCase):
     def test_report_line_carries_parameter_numbers(self):
         out = ADAPTERS["flux"].build_input(load_genome(FULL_GENOME), RenderRequest())
         line = report_line(out)
-        self.assertIn("parameters 12/28 present", line)
+        self.assertIn("parameters 14/28 present", line)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PersonalityMappingTests(unittest.TestCase):
+    """Item 1: the next canonical group is *mapped*, not just counted."""
+
+    def genome(self, **personality):
+        return load_genome(
+            {
+                "schema_version": "sid-character-genome/1.0",
+                "age": 30,
+                "personality": personality,
+            }
+        )
+
+    def test_energy_changes_the_presence_field_of_flux(self):
+        prompts = {
+            level: ADAPTERS["flux"]
+            .build_input(self.genome(energy=level), RenderRequest())
+            .prompt
+            for level in ("low", "medium", "high")
+        }
+        self.assertIn("calm, quiet presence", prompts["low"])
+        self.assertIn("relaxed, even presence", prompts["medium"])
+        self.assertIn("energetic, animated presence", prompts["high"])
+        self.assertEqual(len(set(prompts.values())), 3)
+
+    def test_formality_changes_the_register_field_of_both_adapters(self):
+        for name in ADAPTERS:
+            with self.subTest(adapter=name):
+                adapter = ADAPTERS[name]
+                casual = adapter.build_input(self.genome(formality="casual"), RenderRequest())
+                formal = adapter.build_input(self.genome(formality="formal"), RenderRequest())
+                self.assertIn("casual styling and relaxed attire", casual.prompt)
+                self.assertIn("formal attire and composed bearing", formal.prompt)
+                self.assertNotEqual(casual.prompt, formal.prompt)
+                self.assertIn("personality.formality", adapter.supported_parameters)
+
+    def test_a_mapped_personality_parameter_is_counted_as_honoured(self):
+        # age is mapped by both lanes, so honoured counts include it
+        for name, personality_expected, total_expected in (
+            ("flux", 2, 3),
+            ("zimage", 1, 2),
+        ):
+            with self.subTest(adapter=name):
+                out = ADAPTERS[name].build_input(
+                    self.genome(energy="high", formality="formal"), RenderRequest()
+                )
+                report = out.parameter_report
+                self.assertEqual(report["honoured"], total_expected)
+                self.assertEqual(
+                    report["groups"]["personality"]["honoured"], personality_expected
+                )
+                self.assertIn("personality.formality", report["honoured_ids"])
+                if name == "zimage":
+                    self.assertIn("personality.energy", report["refused_ids"])
+
+    def test_a_refused_personality_parameter_never_reaches_the_prompt(self):
+        out = ADAPTERS["flux"].build_input(
+            self.genome(humour="bitingly dry", temperament="serene"), RenderRequest()
+        )
+        self.assertNotIn("bitingly dry", out.prompt)
+        self.assertNotIn("serene", out.prompt)
+        self.assertIn("personality.humour", out.parameter_report["refused_ids"])
+        self.assertIn("personality.temperament", out.parameter_report["refused_ids"])
+
+    def test_an_unmapped_personality_value_is_refused_not_guessed(self):
+        out = ADAPTERS["flux"].build_input(
+            self.genome(formality="regal"), RenderRequest()
+        )
+        # "regal" is not a canonical value: nothing is invented for the prompt.
+        self.assertNotIn("regal", out.prompt)
+        self.assertNotIn("regal attire", out.prompt)
+
+
+class RefusalReportingTests(unittest.TestCase):
+    """Item 2: every present, unsupported parameter is refused by name."""
+
+    def test_every_refusal_carries_a_reason(self):
+        for name, adapter in ADAPTERS.items():
+            out = adapter.build_input(load_genome(FULL_GENOME), RenderRequest())
+            details = out.parameter_report["refused_details"]
+            with self.subTest(adapter=name):
+                self.assertEqual(len(details), out.parameter_report["refused"])
+                for item in details:
+                    self.assertTrue(item["parameter"].startswith(item["parameter"].split(".")[0] + "."))
+                    self.assertTrue(item["reason"].strip(), item)
+                self.assertEqual(
+                    [d["parameter"] for d in details],
+                    out.parameter_report["refused_ids"],
+                )
+
+    def test_a_parameter_no_adapter_supports_is_refused_everywhere(self):
+        unsupported_by_all = {
+            "personality.humour",
+            "voice.profile_ref",
+            "voice.pitch",
+            "voice.rate",
+            "voice.accent",
+        }
+        for name, adapter in ADAPTERS.items():
+            out = adapter.build_input(load_genome(FULL_GENOME), RenderRequest())
+            with self.subTest(adapter=name):
+                self.assertTrue(unsupported_by_all.isdisjoint(adapter.supported_parameters))
+                for pid in sorted(unsupported_by_all):
+                    self.assertIn(pid, out.parameter_report["refused_ids"])
+
+    def test_parameter_line_names_each_refusal_with_its_reason(self):
+        genome = load_genome(
+            {
+                "schema_version": "sid-character-genome/1.0",
+                "age": 30,
+                "personality": {"energy": "high", "humour": "dry"},
+                "voice": {"profile_hash": "v" * 64},
+            }
+        )
+        out = ADAPTERS["flux"].build_input(genome, RenderRequest())
+        self.assertEqual(
+            parameter_line(out),
+            "flux: parameters 2/4 honoured, refused 2: "
+            "personality.humour [humour is behaviour over time; a single frame "
+            "has no channel for it], voice.profile_ref [audio DNA reference: "
+            "bound as a voice binding, never rendered as pixels]",
+        )
+
+    def test_a_newly_registered_parameter_is_refused_not_omitted(self):
+        """A registry addition shows up as refused without touching adapters."""
+        from sid_render_adapters import contract as contract_module
+        from sid_render_adapters import parameters as parameters_module
+
+        original_paths = parameters_module.PARAMETER_PATHS.copy()
+        original_ids = parameters_module.CANONICAL_PARAMETER_IDS
+        original_contract_ids = contract_module.CANONICAL_PARAMETER_IDS
+        new_id = "appearance.tattoo"
+        try:
+            parameters_module.PARAMETER_PATHS[new_id] = ("skin", "tattoo")
+            parameters_module.CANONICAL_PARAMETER_IDS = (
+                original_ids + (new_id,)
+            )
+            contract_module.CANONICAL_PARAMETER_IDS = (
+                original_contract_ids + (new_id,)
+            )
+            genome = load_genome(
+                {
+                    "schema_version": "sid-character-genome/1.0",
+                    "age": 30,
+                    "skin": {"tone": "fair", "tattoo": "sleeve"},
+                }
+            )
+            out = ADAPTERS["flux"].build_input(genome, RenderRequest())
+            report = out.parameter_report
+            self.assertIn(new_id, report["refused_ids"])
+            self.assertIn(
+                new_id, [d["parameter"] for d in report["refused_details"]]
+            )
+            self.assertIn(new_id, parameter_line(out))
+        finally:
+            parameters_module.PARAMETER_PATHS.clear()
+            parameters_module.PARAMETER_PATHS.update(original_paths)
+            parameters_module.CANONICAL_PARAMETER_IDS = original_ids
+            contract_module.CANONICAL_PARAMETER_IDS = original_contract_ids
+
+    def test_matrix_lists_every_unmapped_parameter_with_a_reason(self):
+        matrix = support_matrix()
+        for row in matrix["adapters"]:
+            adapter = ADAPTERS[row["adapter"]]
+            with self.subTest(adapter=row["adapter"]):
+                listed = {item["parameter"] for item in row["parameters"]["unsupported"]}
+                expected = set(CANONICAL_PARAMETER_IDS) - set(adapter.supported_parameters)
+                self.assertEqual(listed, expected)
+                for item in row["parameters"]["unsupported"]:
+                    self.assertTrue(item["reason"].strip(), item)
+
+    def test_matrix_check_refuses_a_stale_file(self):
+        import tempfile
+
+        from sid_render_adapters.capabilities import render_matrix_json
+
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            handle.write('{"schema": "stale"}\n')
+            path = handle.name
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(
+                    __import__(
+                        "sid_render_adapters.capabilities", fromlist=["main"]
+                    ).main(["--check", path]),
+                    1,
+                )
+        finally:
+            pathlib.Path(path).unlink()

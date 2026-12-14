@@ -24,6 +24,17 @@ approves a push; no repository exists under `cryptonomicsed-byte` yet.
   - **Tier B** — character-specific LoRA, versioned and hash-bound to the
     character manifest (`manifest_hash` checked against the genome).
 
+## Parameter coverage and field mapping
+
+Every canonical parameter (28: appearance 14, personality 4, voice 4, animation 6)
+is either mapped to a model-input field or refused by name. The mappings live in
+`sid_render_adapters/mapping.py` (`prompt.presence` for energy, `prompt.register`
+for formality, `prompt.appearance`/`prompt.subject` for the genome's own blocks),
+so a test can render two genomes that differ in one parameter and assert the
+mapped field changed. `capabilities.parameter_line()` states every refusal by
+name with its reason; `docs/support-matrix.json` lists every unmapped parameter
+per adapter and is byte-checked against the code.
+
 ## Video delivery to Agent-Voice
 
 `sid_render_adapters.delivery` serves a rendered clip on loopback under a

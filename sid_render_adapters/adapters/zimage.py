@@ -30,6 +30,7 @@ from ..contract import (
     Tier,
 )
 from ..genome import CanonicalGenome
+from ..mapping import personality_fragments
 
 ZIMAGE_ADAPTER_VERSION = "0.1.0a1"
 
@@ -71,8 +72,19 @@ SUPPORTED_PARAMETERS = frozenset(
         "appearance.hair_color",
         "appearance.hair_style",
         "appearance.hair_length",
+        # A draft still shows attire and bearing, so formality maps honestly.
+        # Energy and temperament are expression directions and this lane
+        # renders a neutral expression only; both are refused by name.
+        "personality.formality",
     }
 )
+
+# Refusals this adapter words more precisely than the shared defaults.
+PARAMETER_REASONS = {
+    "personality.energy": "draft lane renders a neutral expression only",
+    "personality.temperament": "draft lane renders a neutral expression only",
+    "personality.humour": "draft lane renders a neutral expression only",
+}
 
 UNSUPPORTED_REASONS = {
     "reference_images": "draft lane is text-only: no reference conditioning",
@@ -101,6 +113,7 @@ class ZImageAdapter(RenderAdapter):
     supported_traits = SUPPORTED_TRAITS
     supported_parameters = SUPPORTED_PARAMETERS
     unsupported_reasons = UNSUPPORTED_REASONS
+    parameter_reasons = PARAMETER_REASONS
 
     def build_input(
         self, genome: CanonicalGenome, request: RenderRequest
@@ -148,6 +161,9 @@ class ZImageAdapter(RenderAdapter):
             fragment = genome.describe(block)
             if fragment:
                 parts.append(f"{fragment}{suffix}")
+
+        # Personality parameters this lane maps, from the explicit field table.
+        parts.extend(personality_fragments(genome.raw, self.supported_parameters))
 
         extras = genome.describe("canonical_parameters")
         if extras:

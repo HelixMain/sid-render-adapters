@@ -84,8 +84,15 @@ def present_parameters(genome_raw: Mapping[str, Any]) -> tuple[str, ...]:
 def parameter_coverage(
     supported: frozenset[str] | set[str],
     genome_raw: Mapping[str, Any],
+    reasons: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Per-group and total coverage numbers for one adapter on one genome."""
+    """Per-group and total coverage numbers for one adapter on one genome.
+
+    ``reasons`` maps a parameter id to why the adapter refused it; the result
+    carries a ``refused_details`` list so no refusal is a bare count. A missing
+    reason still yields an explicit entry with a generic wording — a present
+    parameter is never omitted from the report.
+    """
     present = present_parameters(genome_raw)
     present_set = set(present)
     honoured = [pid for pid in present if pid in supported]
@@ -102,6 +109,7 @@ def parameter_coverage(
             "coverage": (len(group_honoured) / len(in_group)) if in_group else None,
         }
 
+    reason_map = dict(reasons or {})
     return {
         "present": len(present),
         "honoured": len(honoured),
@@ -109,6 +117,13 @@ def parameter_coverage(
         "coverage": (len(honoured) / len(present)) if present else None,
         "honoured_ids": honoured,
         "refused_ids": refused,
+        "refused_details": [
+            {
+                "parameter": pid,
+                "reason": reason_map.get(pid, "no field mapping declared by this renderer"),
+            }
+            for pid in refused
+        ],
         "groups": groups,
     }
 
@@ -134,6 +149,26 @@ def coverage_line(
         f"{renderer}: parameters {report['honoured']}/{report['present']} present honoured "
         f"(declared {declared}/{total} canonical; " + ", ".join(parts) + ")"
     )
+
+
+def refusal_line(
+    renderer: str,
+    supported: frozenset[str] | set[str],
+    genome_raw: Mapping[str, Any],
+    reasons: Mapping[str, str] | None = None,
+) -> str:
+    """Every refused parameter by name, with the renderer's own reason."""
+    report = parameter_coverage(supported, genome_raw, reasons)
+    head = (
+        f"{renderer}: parameters {report['honoured']}/{report['present']} honoured, "
+        f"refused {report['refused']}"
+    )
+    if not report["refused_details"]:
+        return f"{head}: none"
+    parts = ", ".join(
+        f"{item['parameter']} [{item['reason']}]" for item in report["refused_details"]
+    )
+    return f"{head}: {parts}"
 
 
 def support_numbers(adapters: Mapping[str, Any]) -> dict[str, Any]:
