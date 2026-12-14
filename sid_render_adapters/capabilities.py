@@ -25,7 +25,7 @@ import sys
 from typing import Any
 
 from .adapters import ADAPTERS
-from .contract import RenderAdapter
+from .contract import ModelInput, RenderAdapter
 from .traits import CANONICAL_TRAITS, GENOME_TRAITS, REQUEST_TRAITS
 
 MATRIX_SCHEMA = "sid-render-adapters/support-matrix/1"
@@ -73,6 +73,34 @@ def support_matrix() -> dict[str, Any]:
 def render_matrix_json() -> str:
     """Deterministic text for the committed matrix (sorted keys, 2-space)."""
     return json.dumps(support_matrix(), sort_keys=True, indent=2) + "\n"
+
+
+def report_line(model_input: ModelInput) -> str:
+    """One exact, greppable line stating what a render did NOT honour.
+
+    This is the line to log with (or instead of) a render: it names the
+    renderer, how many canonical traits it honoured, and every refused trait
+    with the adapter's own reason. Never a count without reasons.
+    """
+    adapter = ADAPTERS.get(model_input.renderer)
+    supported = len(adapter.supported_traits) if adapter else 0
+    total = len(CANONICAL_TRAITS)
+    refused = model_input.unsupported
+    if not refused:
+        return (
+            f"{model_input.renderer}: honoured {supported}/{total} canonical traits; "
+            f"refused none (genome {model_input.genome_hash[:12]}...)"
+        )
+    parts = ", ".join(f"{t.name} [{t.reason}]" for t in refused)
+    return (
+        f"{model_input.renderer}: honoured {supported}/{total} canonical traits; "
+        f"refused {len(refused)}: {parts} (genome {model_input.genome_hash[:12]}...)"
+    )
+
+
+def report_lines(model_inputs: list[ModelInput]) -> list[str]:
+    """One report line per render, in the order given."""
+    return [report_line(m) for m in model_inputs]
 
 
 def main(argv: list[str] | None = None) -> int:
