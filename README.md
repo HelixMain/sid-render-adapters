@@ -114,6 +114,67 @@ python3 -m unittest discover -s tests -v
 
 Standard library only for the core — no third-party dependencies, no network access. The one numpy consumer (`AvatarFrameSource.next_frame`) is opt-in via the `[video]` extra (`pip install '.[video]'`); without it that single test skips by name.
 
+Checked 2026-12-28T14:14:28Z with `python3 -m unittest discover -s tests` (same suite, without `-v`): 43 ran, 43 passed, 0 failed, exit 0.
+
+## Staging E2E
+
+Build a FLUX model input from a local genome, build it again, and keep the JSON fields. No weights are loaded and no network call is made. Embodiment fields are not added.
+
+```sh
+cd /opt/helixmain/repos/sid-render-adapters
+date -u +%Y-%m-%dT%H:%M:%SZ
+python3 - <<'PY'
+import json
+from sid_render_adapters.adapters.flux import build_flux_input
+from sid_render_adapters.contract import RenderRequest
+
+genome = {
+    "schema_version": "sid-character-genome/1.0",
+    "age": 34,
+    "face": {"jaw": "square"},
+}
+request = RenderRequest(reference_images=("ref-a",), num_frames=2)
+first = build_flux_input(genome, request)
+second = build_flux_input(genome, request)
+payload = first.to_dict()
+again = json.loads(json.dumps(payload))
+forbidden = ("head_params_hash", "body_params_hash", "expression_map", "consent_ref")
+present = [name for name in forbidden if name in payload]
+ok = (
+    first.to_dict() == second.to_dict()
+    and again["renderer"] == "flux"
+    and again["tier"] == "A"
+    and again["genome_hash"] == payload["genome_hash"]
+    and again["conditioning"]["method"] == "multi_reference_conditioning"
+    and again["conditioning"]["num_references"] == 1
+    and not present
+)
+print(json.dumps({
+    "ok": ok,
+    "renderer": again["renderer"],
+    "tier": again["tier"],
+    "method": again["conditioning"]["method"],
+    "num_references": again["conditioning"]["num_references"],
+    "genome_hash_stable": first.genome_hash == second.genome_hash,
+    "json_fields_kept": again["genome_hash"] == payload["genome_hash"],
+    "embodiment_fields_present": present,
+    "weights_loaded": False,
+    "liveNetwork": False,
+}))
+raise SystemExit(0 if ok else 1)
+PY
+```
+
+Result at `2026-12-28T14:14:49Z`, exit 0:
+
+```json
+{"ok": true, "renderer": "flux", "tier": "A", "method": "multi_reference_conditioning", "num_references": 1, "genome_hash_stable": true, "json_fields_kept": true, "embodiment_fields_present": [], "weights_loaded": false, "liveNetwork": false}
+```
+
+`to_dict()` keeps tuples. `json.dumps` turns those tuples into lists, so a raw dict is not equal to the parsed JSON. The check above follows the suite: renderer, tier, genome hash, and conditioning survive the JSON round-trip.
+
+- **TBD-owner:** model weights and a live render. Reason: open decision 8. This repo does not fetch weights.
+
 ## Boundaries
 
 - An adapter never becomes the authoritative identity.
