@@ -1,5 +1,7 @@
 # sid-render-adapters
 
+> **NostLink** — part of the NostLink ecosystem. Read [NOSTLINK.md](NOSTLINK.md) (the binding eco manual) and [AGENTS.md](AGENTS.md) before building anything here. Brand palette: ink `#0B2E35` · coral `#FF5A3C` · amber `#FFC24B` · paper `#F7F3EA`.
+
 Renderer translation layers for SID characters: **canonical genome in,
 model input out** (handoff §13), plus the **BuseyCard consistency
 benchmark** harness (§14).
