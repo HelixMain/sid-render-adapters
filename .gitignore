@@ -10,3 +10,10 @@ dist/
 *.pt
 *.pth
 weights/
+
+# secrets (2026-12-30 remediation)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
